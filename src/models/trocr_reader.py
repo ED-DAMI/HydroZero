@@ -8,8 +8,10 @@ from typing import Any
 import numpy as np
 import torch
 from torch import nn
+from PIL import Image
 
 from src.models.base import BaseReader, Reading, image_to_tensor
+from src.postprocessing.format import format_reading
 
 
 class TrOCRReader(nn.Module, BaseReader):
@@ -23,7 +25,9 @@ class TrOCRReader(nn.Module, BaseReader):
     ) -> None:
         super().__init__()
         self.image_size = image_size
+        self.processor: Any | None = None
         try:
+            from transformers import AutoProcessor
             from transformers import (
                 TrOCRConfig,
                 ViTConfig,
@@ -33,12 +37,9 @@ class TrOCRReader(nn.Module, BaseReader):
         except ImportError as error:
             raise ImportError("TrOCRReader requiert le groupe runtime transformers.") from error
         if pretrained:
+            self.processor = AutoProcessor.from_pretrained(checkpoint)
             self.model = VisionEncoderDecoderModel.from_pretrained(checkpoint)
-            self.token_to_digit: dict[int, str] = {}
-            raise ValueError(
-                "Le checkpoint pré-entraîné nécessite son tokenizer pour décoder le texte; "
-                "initialisez avec pretrained=False ou fournissez un tokenizer entraîné."
-            )
+            return
         encoder_config = ViTConfig(
             image_size=image_size[0],
             patch_size=16,
@@ -74,7 +75,19 @@ class TrOCRReader(nn.Module, BaseReader):
     def predict(self, image: Any) -> Reading:
         """Génère jusqu'à cinq chiffres avec décodage greedy."""
         self.eval()
-        tensor = image_to_tensor(image, self.image_size).to(next(self.parameters()).device)
+        if self.processor is not None:
+            if isinstance(image, (str, Path)):
+                source: Any = Image.open(image).convert("RGB")
+            elif isinstance(image, np.ndarray):
+                source = Image.fromarray(image.astype(np.uint8)).convert("RGB")
+            else:
+                source = image
+            tensor = self.processor(images=source, return_tensors="pt").pixel_values
+            if tensor.shape[-2:] != self.image_size:
+                self.image_size = tuple(tensor.shape[-2:])
+        else:
+            tensor = image_to_tensor(image, self.image_size)
+        tensor = tensor.to(next(self.parameters()).device)
         result = self.model.generate(
             pixel_values=tensor,
             max_new_tokens=7,
@@ -82,9 +95,16 @@ class TrOCRReader(nn.Module, BaseReader):
             return_dict_in_generate=True,
             output_scores=True,
         )
-        tokens = result.sequences[0].tolist()[1:]
-        digits = [str((token - 2) % 10) for token in tokens if token not in (0, 1, 11)][:5]
-        text = "".join(digits).zfill(5)
+        if self.processor is not None:
+            decoded = self.processor.batch_decode(result.sequences, skip_special_tokens=True)[0]
+            digits = [character for character in decoded if character.isdigit()][-5:]
+            text = format_reading("".join(digits)) if digits else "00000"
+        else:
+            tokens = result.sequences[0].tolist()[1:]
+            digits = [
+                str((token - 2) % 10) for token in tokens if token not in (0, 1, 11)
+            ][:5]
+            text = format_reading("".join(digits))
         probabilities = [score[0].softmax(dim=-1).max().item() for score in result.scores[:5]]
         confidences = ([0.0] * max(0, 5 - len(probabilities)) + probabilities)[:5]
         return Reading(text, confidences, float(np.mean(confidences)))
