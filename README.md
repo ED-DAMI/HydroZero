@@ -87,8 +87,8 @@ df = pd.read_csv("data/splits/train.csv", dtype={"label": str})
 ```bash
 # 1. Placer le dataset dans data/raw/
 # 2. Générer les splits (seed fixée) et le fichier de tags
-python -m src.data.splits --raw data/raw --out data/splits --seed 42
-python -m src.evaluation.error_analysis --make-tags --out data/tags.csv
+uv run python -m src.data.splits --raw data/raw --out data/splits --seed 42
+uv run python -m src.evaluation.error_analysis --make-tags --out data/tags.csv
 ```
 
 > Les licences et conditions d'utilisation du dataset doivent être consultées auprès de sa source avant toute redistribution. Les données brutes ne sont pas versionnées dans ce dépôt.
@@ -127,7 +127,9 @@ python -m src.evaluation.error_analysis --make-tags --out data/tags.csv
 ├── experiments/                  # Logs, matrices de confusion, CSV de résultats
 ├── tests/                        # Tests unitaires
 ├── report/                       # Rapport (~30 pages) et présentation
-├── requirements.txt
+├── pyproject.toml
+├── uv.lock
+├── .python-version
 ├── Makefile
 └── README.md
 ```
@@ -199,46 +201,26 @@ print(reading.text, reading.confidence)   # 00427 0.97
 
 ## 7. Installation
 
-**Prérequis :** Python 3.10+, `pip`, GPU recommandé (CUDA) pour l'entraînement des Transformers (l'inférence fonctionne sur CPU).
+**Prérequis :** Python 3.10+ et [uv](https://docs.astral.sh/uv/). Un GPU (CUDA) est recommandé pour l'entraînement des Transformers ; l'inférence fonctionne sur CPU.
 
 ```bash
 git clone <url-du-depot>
 cd <nom-du-depot>
 
-python -m venv .venv
-source .venv/bin/activate        # Windows : .venv\Scripts\activate
-
-pip install --upgrade pip
-pip install -r requirements.txt
+uv sync
 ```
 
-### Dépendances principales (`requirements.txt`)
+Pour installer également les outils de développement et les dépendances optionnelles :
 
-```text
-torch
-torchvision
-timm
-transformers
-albumentations
-opencv-python
-scikit-learn
-scikit-image
-pandas
-numpy
-pyyaml
-tqdm
-matplotlib
-seaborn
-tensorboard
-streamlit
-onnx
-onnxruntime
-ultralytics        # détection YOLO (prolongement)
-peft               # LoRA (optionnel)
-pytest
+```bash
+uv sync --all-groups
+# Détection YOLO seule, en plus de l'environnement par défaut :
+uv sync --group detection
+# LoRA :
+uv sync --group lora
 ```
 
-> Épingler les versions exactes (`pip freeze > requirements.txt`) une fois l'environnement stabilisé.
+Les dépendances et leurs versions résolues sont déclarées dans `pyproject.toml` et verrouillées par `uv.lock`. PyTorch est installé en version CPU par défaut ; l'exemple d'index CUDA est documenté et désactivé dans `pyproject.toml`.
 
 ## 8. Utilisation
 
@@ -248,21 +230,21 @@ Un `Makefile` fournit des raccourcis ; les commandes complètes sont données à
 
 ```bash
 # Baseline classique
-python -m src.training.train --config configs/baseline_hog_svm.yaml
+uv run python -m src.training.train --config configs/baseline_hog_svm.yaml
 
 # CNN multi-têtes
-python -m src.training.train --config configs/cnn_multihead.yaml
+uv run python -m src.training.train --config configs/cnn_multihead.yaml
 
 # CRNN + CTC
-python -m src.training.train --config configs/crnn_ctc.yaml
+uv run python -m src.training.train --config configs/crnn_ctc.yaml
 
 # Transformers
-python -m src.training.train --config configs/vit_multihead.yaml
-python -m src.training.train --config configs/vit_queries.yaml
-python -m src.training.train --config configs/trocr_small.yaml
+uv run python -m src.training.train --config configs/vit_multihead.yaml
+uv run python -m src.training.train --config configs/vit_queries.yaml
+uv run python -m src.training.train --config configs/trocr_small.yaml
 
 # Détecteur d'afficheur (prolongement)
-python -m src.training.train --config configs/detector_yolo.yaml
+uv run --group detection python -m src.training.train --config configs/detector_yolo.yaml
 ```
 
 Exemple de configuration :
@@ -299,28 +281,28 @@ augmentations:
 ### Évaluation
 
 ```bash
-python -m src.evaluation.evaluate --config configs/vit_multihead.yaml \
+uv run python -m src.evaluation.evaluate --config configs/vit_multihead.yaml \
        --weights models/vit_multihead.pt --split test
 
 # Analyse par tag de difficulté
-python -m src.evaluation.error_analysis --config configs/vit_multihead.yaml \
+uv run python -m src.evaluation.error_analysis --config configs/vit_multihead.yaml \
        --weights models/vit_multihead.pt
 
 # Coût : paramètres, latence CPU/GPU, taille
-python -m src.evaluation.benchmark --config configs/vit_multihead.yaml
+uv run python -m src.evaluation.benchmark --config configs/vit_multihead.yaml
 ```
 
 ### Inférence en ligne de commande
 
 ```bash
-python -m src.inference.pipeline --config configs/vit_multihead.yaml \
+uv run python -m src.inference.pipeline --config configs/vit_multihead.yaml \
        --weights models/vit_multihead.pt --image chemin/vers/image.jpg
 ```
 
 ### Export ONNX
 
 ```bash
-python -m src.inference.pipeline --export-onnx \
+uv run python -m src.inference.pipeline --export-onnx \
        --config configs/vit_multihead.yaml \
        --weights models/vit_multihead.pt \
        --out models/vit_multihead.onnx
@@ -329,10 +311,10 @@ python -m src.inference.pipeline --export-onnx \
 ### Raccourcis Makefile
 
 ```bash
-make train CONFIG=configs/vit_multihead.yaml
-make eval  CONFIG=configs/vit_multihead.yaml
-make app
-make test
+uv run make train CONFIG=configs/vit_multihead.yaml
+uv run make eval CONFIG=configs/vit_multihead.yaml
+uv run make app
+uv run make test
 ```
 
 ## 9. Évaluation
@@ -365,7 +347,7 @@ Les métriques suivantes sont calculées pour chaque modèle (`src/evaluation/me
 ## 11. Application de démonstration
 
 ```bash
-streamlit run app/streamlit_app.py
+uv run streamlit run app/streamlit_app.py
 ```
 
 Fonctionnalités :
@@ -381,12 +363,12 @@ Fonctionnalités :
 - Seeds fixées (`random`, `numpy`, `torch`) via le champ `seed` de chaque configuration.
 - Splits figés dans `data/splits/`.
 - Un fichier YAML par expérience ; les logs (TensorBoard) et CSV de résultats sont dans `experiments/`.
-- Versions des dépendances épinglées dans `requirements.txt`.
+- Versions des dépendances verrouillées dans `uv.lock`.
 
 ## 13. Tests
 
 ```bash
-pytest tests/ -v
+uv run pytest tests/ -v
 ```
 
 Tests unitaires principaux :

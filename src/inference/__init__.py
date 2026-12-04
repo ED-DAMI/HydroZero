@@ -1,0 +1,1 @@
+"""Pipeline d'inférence."""

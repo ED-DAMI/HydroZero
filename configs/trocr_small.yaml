@@ -1,0 +1,23 @@
+seed: 42
+data:
+  train: data/splits/train.csv
+  val: data/splits/val.csv
+  test: data/splits/test.csv
+  image_size: [64, 224]
+model:
+  name: trocr_small
+  pretrained: false
+  checkpoint: microsoft/trocr-small-printed
+train:
+  epochs: 10
+  batch_size: 8
+  lr: 0.00005
+  weight_decay: 0.01
+  scheduler: cosine
+  freeze_epochs: 0
+augmentations:
+  blur: true
+  glare: true
+  contrast: true
+  perspective: true
+  jpeg_noise: true
