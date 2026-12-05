@@ -3,7 +3,7 @@
 > **Projet 12** – Apprentissage Automatique pour le traitement d'images
 > **Formation :** 3ème année Cycle Ingénieur IDSI – S5
 > **Établissement :** Faculté des Sciences et Techniques de Mohammedia (FSTM) – Université Hassan II de Casablanca
-> **Encadrant :** Pr. Adil CHAKHTOUNA
+> **Encadrant :** Claude + Gemini +Copilot
 
 ---
 
