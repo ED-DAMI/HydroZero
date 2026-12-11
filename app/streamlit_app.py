@@ -16,7 +16,15 @@ import streamlit as st
 import yaml
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from app.components import apply_styles, display_reading
+from app.components import (
+    apply_styles,
+    display_reading,
+    empty_state,
+    hero,
+    hint,
+    section,
+    sidebar_brand,
+)
 from src.models.base import BaseReader, Reading
 
 MODEL_NAMES = {
@@ -112,10 +120,17 @@ def _append_decision(job: dict[str, Any], decision: str, final_text: str) -> Non
     job["final_text"] = final_text
 
 
+def _start_new_photo() -> None:
+    """Reset the current image inputs while keeping the session history."""
+    st.session_state["hz_input_version"] = st.session_state.get("hz_input_version", 0) + 1
+    st.session_state["hz-preview-mode"] = False
+    st.session_state.pop("hz_job", None)
+    st.rerun()
+
+
 def _render_decision_panel(job: dict[str, Any]) -> None:
     """Affiche la confirmation, la correction ou le rejet de la proposition."""
     reading: Reading = job["reading"]
-    st.subheader("4 · Vérifier et décider")
 
     if job["status"] in {"accepted", "corrected", "rejected"}:
         decision_copy = {
@@ -131,6 +146,7 @@ def _render_decision_panel(job: dict[str, Any]) -> None:
             st.write(f"Valeur confirmée : **`{job['final_text']}`**")
         else:
             st.caption("Cette proposition a été conservée dans le journal comme rejetée.")
+        st.button("Nouvelle photo", on_click=_start_new_photo, key=f"hz-new-{job['id']}")
         return
 
     if job.get("editing", False):
@@ -162,13 +178,13 @@ def _render_decision_panel(job: dict[str, Any]) -> None:
             st.rerun()
         return
 
-    accept_column, correct_column, reject_column = st.columns(3)
+    accept_column, correct_column, new_photo_column = st.columns([1, 1.2, 1])
     with accept_column:
-        accept = st.button("Accepter", type="primary", key=f"hz-accept-{job['id']}")
+        accept = st.button("Confirmer", type="primary", key=f"hz-accept-{job['id']}")
     with correct_column:
-        correct = st.button("Corriger", key=f"hz-correct-{job['id']}")
-    with reject_column:
-        reject = st.button("Rejeter", key=f"hz-reject-{job['id']}")
+        correct = st.button("Corriger l'index", key=f"hz-correct-{job['id']}")
+    with new_photo_column:
+        st.button("Nouvelle photo", on_click=_start_new_photo, key=f"hz-new-{job['id']}")
 
     if accept:
         _append_decision(job, "accepted", reading.text)
@@ -176,17 +192,21 @@ def _render_decision_panel(job: dict[str, Any]) -> None:
     if correct:
         job["editing"] = True
         st.rerun()
-    if reject:
-        _append_decision(job, "rejected", "")
-        st.rerun()
+    with st.expander("Autres actions"):
+        if st.button("Rejeter cette lecture", key=f"hz-reject-{job['id']}"):
+            _append_decision(job, "rejected", "")
+            st.rerun()
 
 
 def _render_history() -> None:
     """Affiche le journal temporaire de la session."""
-    st.subheader("Historique de la session")
+    section(3, "Historique de la session")
     history = st.session_state.get("hz_history", [])
     if not history:
-        st.caption("Les lectures acceptées, corrigées ou rejetées apparaîtront ici.")
+        empty_state(
+            "Historique vide",
+            "Les lectures acceptées, corrigées ou rejetées apparaîtront ici.",
+        )
         return
     st.caption(f"{len(history)} décision(s) · journal conservé dans cette session uniquement")
     st.dataframe(pd.DataFrame(history), hide_index=True, width="stretch")
@@ -194,48 +214,59 @@ def _render_history() -> None:
 
 def main() -> None:
     """Construit l'interface de lecture et de vérification des compteurs."""
-    st.set_page_config(page_title="HydroZero · Lecture de compteur", layout="wide")
-    apply_styles()
-    st.markdown('<p class="hz-eyebrow">HydroZero · Lecture vérifiable</p>', unsafe_allow_html=True)
-    st.title("Lecture du compteur d'eau")
-    st.markdown(
-        '<p class="hz-subtitle">Reconnaissance assistée · chaque lecture reste vérifiable</p>',
-        unsafe_allow_html=True,
+    st.set_page_config(
+        page_title="HydroZero · Lecture de compteur",
+        page_icon="💧",
+        layout="wide",
+        initial_sidebar_state="expanded",
     )
-
+    apply_styles()
+    sidebar_brand()
     with st.sidebar:
-        st.header("Configuration")
         model_label = st.selectbox("Modèle", list(MODEL_NAMES))
         threshold = st.slider(
             "Seuil expérimental de revue", min_value=0.0, max_value=1.0, value=0.6, step=0.05
         )
         show_attention = st.checkbox("Afficher les cartes d'attention ViT")
-        preview_mode = st.checkbox("Aperçu de l'interface · résultat fictif")
-        st.caption("Les scores affichés sont bruts et ne sont pas calibrés.")
-        if preview_mode:
-            st.warning("L'aperçu n'utilise pas le modèle et ne mesure aucune performance.")
-
-    st.subheader("1 · Choisir une image")
-    upload_column, example_column = st.columns([1.15, 1])
-    with upload_column:
-        uploaded = st.file_uploader(
-            "Déposer ou parcourir une image",
-            type=["jpg", "jpeg", "png", "bmp"],
-            help="Formats acceptés : JPG, JPEG, PNG et BMP.",
+        preview_mode = st.checkbox(
+            "Aperçu d'interface · résultat fictif", key="hz-preview-mode"
         )
+        st.caption("Aperçu visuel uniquement; aucune performance modèle n'est mesurée.")
+
+    hero()
+    section(1, "Choisir une image")
+    input_version = st.session_state.get("hz_input_version", 0)
     examples = _example_paths()
-    with example_column:
-        selected_example = st.selectbox(
-            "Ou charger un exemple du split de test",
-            [NO_SELECTION, *examples],
-            format_func=lambda path: NO_SELECTION if path == NO_SELECTION else Path(path).name,
-            disabled=uploaded is not None,
+    with st.container(border=True):
+        upload_column, example_column = st.columns([3, 2])
+        with upload_column:
+            uploaded = st.file_uploader(
+                "Téléverser une photo de compteur",
+                type=["jpg", "jpeg", "png", "bmp"],
+                help="Formats acceptés : JPG, JPEG, PNG et BMP.",
+                key=f"hz-upload-{input_version}",
+            )
+        with example_column:
+            selected_example = st.selectbox(
+                "Ou choisir un exemple",
+                [NO_SELECTION, *examples],
+                format_func=lambda path: (
+                    NO_SELECTION if path == NO_SELECTION else Path(path).name
+                ),
+                disabled=uploaded is not None,
+                key=f"hz-example-{input_version}",
+            )
+        hint(
+            "Aucun exemple local n'est disponible; vous pouvez téléverser votre propre image."
+            if not examples
+            else "Choisissez une photo du split de test ou téléversez votre propre image."
         )
 
     image: Any | None = None
     source_label = ""
     source_id = ""
     image_error = ""
+    synthetic_illustration = False
 
     if uploaded is not None:
         upload_bytes = uploaded.getvalue()
@@ -258,34 +289,47 @@ def main() -> None:
         image = _preview_meter_image()
         source_label = "Illustration HydroZero"
         source_id = "built-in-ui-preview"
+        synthetic_illustration = True
 
     if image_error:
         st.error(image_error)
-        _render_history()
-        return
 
-    if image is None:
-        st.info("Ajoutez une photo ou choisissez un exemple pour commencer.")
-        if not examples:
-            st.caption("Aucun exemple local n'est disponible; vous pouvez téléverser votre propre image.")
-        _render_history()
-        return
-
-    job_key = f"{source_id}:{MODEL_NAMES[model_label]}:{int(preview_mode)}"
+    job_key = (
+        f"{source_id}:{MODEL_NAMES[model_label]}:{int(preview_mode)}" if source_id else ""
+    )
     existing_job = st.session_state.get("hz_job")
-    if existing_job is not None and existing_job.get("key") == job_key:
+    if job_key and existing_job is not None and existing_job.get("key") == job_key:
         job: dict[str, Any] | None = existing_job
     else:
         job = None
+    if synthetic_illustration and job is None:
+        job = {
+            "id": uuid.uuid4().hex[:10],
+            "key": job_key,
+            "source_label": source_label,
+            "preview": True,
+            "status": "proposed",
+            "editing": False,
+            "edit_version": 0,
+            "reading": Reading("00427", [0.91, 0.88, 0.92, 0.86, 0.58], 0.58),
+        }
+        st.session_state["hz_job"] = job
 
-    image_column, result_column = st.columns([1.15, 1], gap="large")
+    section(2, "Index proposé")
+    image_column, result_column = st.columns([1, 1], gap="large")
     with image_column:
         with st.container(border=True):
-            st.subheader("2 · Image du compteur")
-            st.image(image, width="stretch")
-            st.caption(source_label)
-            button_text = "Afficher l'aperçu fictif" if preview_mode else "Lancer la lecture"
-            run_reading = st.button(button_text, type="primary", key=f"hz-run-{job_key}")
+            if image is None:
+                empty_state("Photo du compteur", "L'image soumise apparaîtra ici.")
+            else:
+                st.image(image, width="stretch")
+                st.caption(source_label)
+            run_reading = False
+            if image is not None and not synthetic_illustration:
+                button_text = "Afficher l'aperçu fictif" if preview_mode else "Lancer la lecture"
+                run_reading = st.button(
+                    button_text, type="primary", key=f"hz-run-{job_key}"
+                )
 
     if run_reading:
         new_job: dict[str, Any] = {
@@ -300,7 +344,7 @@ def main() -> None:
         if preview_mode:
             # Static, clearly-labelled sample output lets the review controls be exercised
             # before weights or the large dataset are available.
-            new_job["reading"] = Reading("00427", [0.0] * 5, 0.0)
+            new_job["reading"] = Reading("00427", [0.91, 0.88, 0.92, 0.86, 0.58], 0.58)
         else:
             with st.spinner("Analyse de l'image…"):
                 try:
@@ -327,22 +371,26 @@ def main() -> None:
         job = new_job
 
     with result_column:
-        with st.container(border=True):
-            if job is None:
-                st.subheader("3 · Lecture proposée")
-                st.caption("Lancez une lecture pour afficher le résultat et les options de vérification.")
-            elif job["status"] == "unavailable":
-                st.subheader("3 · Modèle indisponible")
-                st.warning(job["message"])
-                st.info("Aucune prédiction n'a été produite. Chargez un checkpoint entraîné ou utilisez l'aperçu fictif.")
-            elif job["status"] == "error":
-                st.subheader("3 · Lecture interrompue")
-                st.error(job["message"])
-                with st.expander("Détails techniques"):
-                    st.code(job.get("detail", "Erreur inconnue"))
-            else:
-                display_reading(job["reading"], threshold, preview=job["preview"])
-                _render_decision_panel(job)
+        if job is None:
+            empty_state("Aucune lecture pour l'instant", "Lancez une lecture pour voir le résultat ici.")
+        elif job["status"] == "unavailable":
+            st.error("Modèle indisponible")
+            st.warning(job["message"])
+            st.info("Aucune prédiction n'a été produite. Chargez un checkpoint entraîné ou activez l'aperçu fictif.")
+        elif job["status"] == "error":
+            st.error(job["message"])
+            with st.expander("Détails techniques"):
+                st.code(job.get("detail", "Erreur inconnue"))
+        else:
+            display_reading(
+                job["reading"],
+                threshold,
+                preview=job["preview"],
+                model=model_label,
+            )
+
+    if job is not None and job["status"] in {"proposed", "accepted", "corrected", "rejected"}:
+        _render_decision_panel(job)
 
     if job is not None and job.get("attention_image") is not None:
         st.subheader("Cartes d'attention")

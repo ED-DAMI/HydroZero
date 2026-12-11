@@ -3,7 +3,7 @@
 **Owner:** Israe
 
 **Gantt item:** Task 12 — Website UX/UI design
-**Status:** Design proposal for implementation in the Streamlit MVP
+**Status:** Adopted navy/aqua visual reference; implemented in the Streamlit MVP
 
 ## 1. Product goal
 
@@ -26,31 +26,28 @@ Success means the user can identify a result that needs review without interpret
 ## 3. Main screen layout
 
 ```text
-┌────────────────────────────────────────────────────────────────────────┐
-│ HydroZero                                      Lecture du compteur d'eau │
-│ Reconnaissance assistée · chaque lecture reste vérifiable               │
-├────────────────────────────────────────────────────────────────────────┤
-│ 1 · Choisir une image                                                    │
-│ [ Déposer une image ici ]  [ Parcourir… ]  [ Charger un exemple ]       │
-│ JPG / PNG · une image à la fois                                         │
-├─────────────────────────────────────┬──────────────────────────────────┤
-│ 2 · Image                            │ 3 · Lecture proposée             │
-│                                     │                                  │
-│ [ image du compteur, ajustée ]       │  0   0   4   2   7                │
-│ [Zoomer] [Télécharger l'image]       │  ✓   ✓   !   ✓   ✓                │
-│                                     │                                  │
-│                                     │  À vérifier · chiffre 3 incertain│
-│                                     │  Confiance par chiffre (si dispo)│
-│                                     │  [00] [01] [62] [94] [98] %       │
-│                                     │                                  │
-│                                     │  [ Accepter ] [ Corriger ]        │
-│                                     │  [ Rejeter cette lecture ]        │
-├─────────────────────────────────────┴──────────────────────────────────┤
-│ Historique de la session · 3 lectures · 1 à vérifier       [Voir détails]│
-└────────────────────────────────────────────────────────────────────────┘
+┌ dark navy sidebar ┐  ┌ pale blue workspace ───────────────────────────────┐
+│ 💧 HydroZero      │  │ HYDROZERO · LECTURE VÉRIFIABLE                    │
+│ Model selector    │  │ Lecture du compteur d'eau                          │
+│ Review threshold  │  │ Reconnaissance assistée · cinq chiffres            │
+│ Attention maps    │  │                                                    │
+│ Preview toggle    │  │ 1  Choisir une image                               │
+│                  │  │ ┌ upload photo ─────────┐ ┌ choose example ─────┐ │
+│                  │  │ └───────────────────────┴───────────────────────┘ │
+│                  │  │                                                    │
+│                  │  │ 2  Index proposé                                  │
+│                  │  │ ┌ photo / empty state ┐ ┌ white result card ────┐ │
+│                  │  │ │                     │ │ Index · CNN   À vérifier│ │
+│                  │  │ │                     │ │ [ 0 ][ 0 ][ 4 ][ 2 ][7*]│ │
+│                  │  │ │                     │ │ Score modèle · non cal. │ │
+│                  │  │ └─────────────────────┘ └───────────────────────┘ │
+│                  │  │       [ Confirmer ] [ Corriger l'index ] [ Nouvelle photo ]
+│                  │  │                                                    │
+│                  │  │ 3  Historique de la session                         │
+└──────────────────┘  └────────────────────────────────────────────────────┘
 ```
 
-The wireframe shows a successful inference with one uncertain position. In the shipped UI, per-digit confidence appears only when the inference pipeline provides valid, interpretable scores. Do not show sample percentages as real results; use a neutral “Confiance par chiffre indisponible” message otherwise.
+The wheel card keeps all five positions visible and highlights only digits that fall below the experimental review threshold. The example value `00427` and any displayed `58%` in preview mode are explicitly fictitious. For real inference, show the model's raw score as uncalibrated until validation supports a calibrated confidence value.
 
 ### Hierarchy
 
@@ -92,13 +89,14 @@ Use a restrained technical palette with strong contrast and limited semantic col
 
 | Token | Use | Suggested value |
 |---|---|---|
-| Deep navy | Headings, navigation, primary text | `#123247` |
-| Water teal | Primary actions and selected controls | `#087F8C` |
-| Pale aqua | Calm page and panel backgrounds | `#EAF5F4` |
-| Amber | Review-required state and uncertain digits | `#A85D00` on `#FFF3D6` |
-| Green | Accepted state only | `#176B45` on `#E7F4EC` |
-| Red | Invalid/rejected/error state only | `#A83232` on `#FCEBEC` |
-| Slate | Secondary text and borders | `#536773` |
+| Deep navy | Sidebar, headings, primary text, wheel background | `#0B2447` |
+| Water teal | Primary actions and selected controls | `#0891B2` |
+| Bright aqua | Accent gradient and progress bar | `#22D3EE` |
+| Pale blue | Workspace background | `#F2F8FA` |
+| Amber | Review-required badge and uncertain digit | `#D97706` on `#FFF3D6` |
+| Green | Accepted state only | `#059669` |
+| Red | Invalid/rejected/error state only | `#DC2626` |
+| Slate | Secondary text and borders | `#5B7083` / `#DCE8EE` |
 
 Use a clean sans-serif typeface, generous spacing, consistent card edges, and restrained shadows. Use color together with text and an icon or symbol; never make color the only indicator. The large reading should use tabular numerals or a monospaced face for stable digit alignment.
 
