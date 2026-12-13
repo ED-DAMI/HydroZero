@@ -7,8 +7,8 @@ from typing import Any
 
 import numpy as np
 import torch
-from torch import nn
 from PIL import Image
+from torch import nn
 
 from src.models.base import BaseReader, Reading, image_to_tensor
 from src.postprocessing.format import format_reading
@@ -27,12 +27,12 @@ class TrOCRReader(nn.Module, BaseReader):
         self.image_size = image_size
         self.processor: Any | None = None
         try:
-            from transformers import AutoProcessor
             from transformers import (
+                AutoProcessor,
                 TrOCRConfig,
-                ViTConfig,
                 VisionEncoderDecoderConfig,
                 VisionEncoderDecoderModel,
+                ViTConfig,
             )
         except ImportError as error:
             raise ImportError("TrOCRReader requiert le groupe runtime transformers.") from error
@@ -101,10 +101,8 @@ class TrOCRReader(nn.Module, BaseReader):
             text = format_reading("".join(digits)) if digits else "00000"
         else:
             tokens = result.sequences[0].tolist()[1:]
-            digits = [
-                str((token - 2) % 10) for token in tokens if token not in (0, 1, 11)
-            ][:5]
-            text = format_reading("".join(digits))
+            digits = [str((token - 2) % 10) for token in tokens if token not in (0, 1, 11)][:5]
+            text = format_reading("".join(digits)) if digits else "00000"
         probabilities = [score[0].softmax(dim=-1).max().item() for score in result.scores[:5]]
         confidences = ([0.0] * max(0, 5 - len(probabilities)) + probabilities)[:5]
         return Reading(text, confidences, float(np.mean(confidences)))
