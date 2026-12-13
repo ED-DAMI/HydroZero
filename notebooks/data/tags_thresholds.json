@@ -1,0 +1,11 @@
+{
+  "computed_on": "train",
+  "seed": 42,
+  "n_rows": 13867,
+  "thresholds": {
+    "blur": 107.7762938263889,
+    "low_contrast": 22.490078977472734,
+    "glare": 0.02,
+    "dark": 131.27683333333334
+  }
+}
