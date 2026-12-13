@@ -1,0 +1,5 @@
+split,blur,low_contrast,glare,dark,n_images
+test,3.2,3.5,1.0,4.6,2000
+train,10.0,10.0,3.6,5.0,10187
+val,10.4,10.5,3.8,4.3,1680
+all,9.1,9.1,3.2,4.9,13867
