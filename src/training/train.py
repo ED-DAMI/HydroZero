@@ -6,16 +6,16 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
 import torch
 import yaml
 from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
+from tqdm import tqdm
 
 from src.data.augmentations import eval_augmentations, train_augmentations
 from src.data.dataset import MeterDataset
 from src.models.factory import build_reader
-from src.training.losses import ctc_loss, multihead_cross_entropy, sequence_cross_entropy
+from src.training.losses import ctc_loss, multihead_cross_entropy
 from src.training.schedulers import build_scheduler, set_backbone_trainable
 from src.utils.seeding import seed_everything
 
@@ -51,7 +51,9 @@ def _compute_loss(
     raise ValueError(f"La perte pour {name!r} n'est pas définie.")
 
 
-def _accuracy(name: str, model: torch.nn.Module, images: torch.Tensor, digits: torch.Tensor) -> float:
+def _accuracy(
+    name: str, model: torch.nn.Module, images: torch.Tensor, digits: torch.Tensor
+) -> float:
     if name in {"cnn_multihead", "vit_multihead", "vit_queries"}:
         return float((model(images).argmax(dim=-1) == digits).all(dim=1).float().mean().item())
     return float("nan")
@@ -95,9 +97,18 @@ def train(config_path: Path) -> Path:
     val_loader = DataLoader(val_dataset, batch_size=batch_size)
     options = config.get("train", {})
     epochs = int(options.get("epochs", 1))
+    learning_rate = float(options.get("lr", 3e-4))
+    if name == "cnn_multihead":
+        backbone_lr = float(options.get("backbone_lr", learning_rate * 0.1))
+        optimizer_parameters = [
+            {"params": model.backbone.parameters(), "lr": backbone_lr},
+            {"params": model.heads.parameters(), "lr": learning_rate},
+        ]
+    else:
+        optimizer_parameters = model.parameters()
     optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=float(options.get("lr", 3e-4)),
+        optimizer_parameters,
+        lr=learning_rate,
         weight_decay=float(options.get("weight_decay", 0.0)),
     )
     scheduler = build_scheduler(
@@ -117,7 +128,13 @@ def train(config_path: Path) -> Path:
     for epoch in range(epochs):
         set_backbone_trainable(model, epoch, freeze_epochs)
         model.train()
-        for images, _labels, digits in train_loader:
+        for images, _labels, digits in tqdm(
+            train_loader,
+            desc=f"train {epoch + 1}/{epochs}",
+            unit="batch",
+            dynamic_ncols=True,
+            leave=False,
+        ):
             images, digits = images.to(device), digits.to(device)
             optimizer.zero_grad(set_to_none=True)
             loss = _compute_loss(name, model, images, digits)
@@ -127,23 +144,46 @@ def train(config_path: Path) -> Path:
             writer.add_scalar("train/loss", loss.item(), step)
             step += 1
         model.eval()
-        validation_losses: list[float] = []
-        exact_matches: list[float] = []
+        validation_loss_total = 0.0
+        validation_examples = 0
+        exact_match_count = 0
         with torch.inference_mode():
-            for images, _labels, digits in val_loader:
+            for images, _labels, digits in tqdm(
+                val_loader,
+                desc=f"val {epoch + 1}/{epochs}",
+                unit="batch",
+                dynamic_ncols=True,
+                leave=False,
+            ):
                 images, digits = images.to(device), digits.to(device)
-                validation_losses.append(float(_compute_loss(name, model, images, digits).item()))
-                accuracy = _accuracy(name, model, images, digits)
-                if accuracy == accuracy:
-                    exact_matches.append(accuracy)
-        val_loss = sum(validation_losses) / max(1, len(validation_losses))
+                batch_examples = images.shape[0]
+                if name in {"cnn_multihead", "vit_multihead", "vit_queries"}:
+                    logits = model(images)
+                    loss = multihead_cross_entropy(logits, digits)
+                    exact_match_count += int(
+                        (logits.argmax(dim=-1) == digits).all(dim=1).sum().item()
+                    )
+                else:
+                    loss = _compute_loss(name, model, images, digits)
+                validation_loss_total += float(loss.item()) * batch_examples
+                validation_examples += batch_examples
+        val_loss = validation_loss_total / max(1, validation_examples)
         writer.add_scalar("val/loss", val_loss, epoch)
-        if exact_matches:
-            writer.add_scalar("val/exact_match", sum(exact_matches) / len(exact_matches), epoch)
+        if name in {"cnn_multihead", "vit_multihead", "vit_queries"}:
+            val_exact_match = exact_match_count / max(1, validation_examples)
+            writer.add_scalar("val/exact_match", val_exact_match, epoch)
         print(f"epoch={epoch + 1}/{epochs} val_loss={val_loss:.5f}")
         if val_loss < best_loss:
             best_loss, stale_epochs = val_loss, 0
-            torch.save({"model": model.state_dict(), "epoch": epoch, "val_loss": val_loss}, checkpoint)
+            torch.save(
+                {
+                    "model": model.state_dict(),
+                    "epoch": epoch,
+                    "val_loss": val_loss,
+                    "config": config,
+                },
+                checkpoint,
+            )
         else:
             stale_epochs += 1
             if stale_epochs >= patience:
