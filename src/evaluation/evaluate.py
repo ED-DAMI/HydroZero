@@ -9,6 +9,7 @@ une configuration figée n'est évaluée qu'une seule fois.
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import statistics
@@ -17,6 +18,9 @@ from pathlib import Path
 from typing import Any, Sequence
 
 import pandas as pd
+import torch
+import yaml
+from tqdm import tqdm
 
 from src.evaluation.metrics import (
     Pred,
@@ -32,6 +36,10 @@ from src.evaluation.protocol import (
     mark_test_completed,
 )
 from src.evaluation.stats import bootstrap_ci
+from src.inference.pipeline import MeterReadingPipeline
+from src.postprocessing.confidence import global_confidence
+from src.postprocessing.consistency import apply_rollover_consistency
+from src.postprocessing.format import format_reading
 
 VALID_SPLITS = ("val", "test")
 _NON_TAG_COLUMNS = ("image_path", "source")
@@ -50,13 +58,18 @@ def save_predictions_csv(
     return path
 
 
-def load_predictions_csv(path: str | Path) -> tuple[list[str], list[Pred]]:
+def load_predictions_csv(
+    path: str | Path, pred_col: str = "pred"
+) -> tuple[list[str], list[Pred]]:
     """Relit les prédictions SANS inférence numérique : "00427" reste "00427".
 
-    Une cellule vide est relue comme None (sortie absente).
+    Une cellule vide est relue comme None. `pred_col="prediction"` lit les CSV
+    écrits par `evaluate()` (colonnes image_path, target, prediction, confidence).
     """
-    df = pd.read_csv(path, dtype={"image_path": str, "pred": str}, keep_default_na=False)
-    preds: list[Pred] = [p if p != "" else None for p in df["pred"].tolist()]
+    df = pd.read_csv(
+        path, dtype={"image_path": str, pred_col: str}, keep_default_na=False
+    )
+    preds: list[Pred] = [p if p != "" else None for p in df[pred_col].tolist()]
     return df["image_path"].tolist(), preds
 
 
@@ -204,3 +217,136 @@ def run_evaluation(
     if config_hash is not None:
         mark_test_completed(config_hash, ledger)
     return report, path
+
+
+# --------------------------------------------------------------------------- #
+# Lecture d'un split avec un modèle (code de develop, conservé)
+# --------------------------------------------------------------------------- #
+def _predict_cnn_in_batches(
+    pipeline: MeterReadingPipeline,
+    csv_path: Path,
+    batch_size: int,
+    split: str,
+) -> tuple[list[str], list[float]]:
+    """Évalue le CNN par lots tout en conservant le post-traitement de l'application."""
+    from torch.utils.data import DataLoader
+
+    from src.data.augmentations import eval_augmentations
+    from src.data.dataset import MeterDataset
+
+    options = pipeline.config
+    reader = pipeline.reader
+    if not isinstance(reader, torch.nn.Module):
+        raise TypeError("L'évaluation par lots nécessite un lecteur PyTorch.")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    reader.to(device).eval()
+    dataset = MeterDataset(
+        csv_path,
+        tuple(options.get("data", {}).get("image_size", (64, 224))),
+        eval_augmentations(),
+    )
+    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False)
+    predictions: list[str] = []
+    confidences: list[float] = []
+    with torch.inference_mode():
+        for images, _labels, _digits in tqdm(loader, desc=f"Évaluation {split}", unit="batch"):
+            logits = reader(images.to(device))
+            probabilities = logits.softmax(dim=-1)
+            scores, digits = probabilities.max(dim=-1)
+            for digit_row, score_row in zip(
+                digits.cpu().tolist(), scores.cpu().tolist(), strict=True
+            ):
+                text = format_reading("".join(str(digit) for digit in digit_row))
+                digit_confidences = [float(score) for score in score_row]
+                text = apply_rollover_consistency(text, digit_confidences)
+                predictions.append(text)
+                confidences.append(global_confidence(digit_confidences))
+    return predictions, confidences
+
+
+def evaluate(
+    config: Path, weights: Path | None, split: str
+) -> dict[str, object]:
+    """Prédit un split et retourne les métriques principales.
+
+    - "val" / "test" : rapport complet via `run_evaluation` (IC bootstrap, JSON
+      dans experiments/). Sur "test", le garde-fou « une seule fois » s'applique.
+    - "train" : métriques simples, sans rapport ni garde-fou.
+    """
+    options = yaml.safe_load(config.read_text(encoding="utf-8"))
+    csv_path = Path(options["data"][split])
+    frame = pd.read_csv(csv_path, dtype={"label": str}, keep_default_na=False)
+    pipeline = MeterReadingPipeline.from_config(options, weights)
+    model_name = options.get("model", {}).get("name")
+    has_clahe = options.get("preprocessing", {}).get("clahe", False)
+
+    if model_name == "cnn_multihead" and pipeline.detector is None and not has_clahe:
+        batch_size = int(options.get("evaluation", {}).get("batch_size", 64))
+        predictions, confidences = _predict_cnn_in_batches(
+            pipeline, csv_path, batch_size, split
+        )
+    else:
+        predictions, confidences = [], []
+        for image_path in tqdm(frame["image_path"], desc=f"Évaluation {split}"):
+            reading = pipeline.read(image_path)
+            predictions.append(reading.text)
+            confidences.append(reading.confidence)
+    targets = frame["label"].tolist()
+
+    if split in VALID_SPLITS:
+        report, report_path = run_evaluation(
+            refs=targets,
+            preds=predictions,
+            model_name=model_name or config.stem,
+            split=split,
+            config_path=config,
+            weights_path=weights,
+        )
+        print(f"Rapport sauvegardé : {report_path}")
+        metrics = report["metrics"]
+        results: dict[str, object] = {
+            "exact_match": metrics["em"],
+            "digit_accuracy": metrics.get("acc_mean"),
+            "position_accuracy": metrics.get("acc_per_position"),
+            "cer": metrics["cer"],
+            "off_by_one": metrics.get("off_by_one"),
+            "em_ci": report["em_ci"],
+        }
+    else:  # "train" : contrôle rapide, sans verrouillage
+        full = compute_metrics(refs=targets, preds=predictions)
+        results = {
+            "exact_match": full.em,
+            "digit_accuracy": full.acc_mean,
+            "position_accuracy": list(full.acc_per_position),
+            "cer": full.cer,
+            "off_by_one": full.off_by_one,
+        }
+
+    # Prédictions écrites APRÈS le garde-fou : si le test est refusé, rien n'est écrit.
+    output = pd.DataFrame(
+        {
+            "image_path": frame["image_path"],
+            "target": targets,
+            "prediction": predictions,
+            "confidence": confidences,
+        }
+    )
+    output_path = Path("experiments") / f"{config.stem}_{split}_predictions.csv"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output.to_csv(output_path, index=False)
+    print(results)
+    print(f"Prédictions sauvegardées : {output_path}")
+    return results
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--weights", type=Path)
+    parser.add_argument("--split", choices=("train", "val", "test"), default="val")
+    args = parser.parse_args()
+    evaluate(args.config, args.weights, args.split)
+
+
+if __name__ == "__main__":
+    main()

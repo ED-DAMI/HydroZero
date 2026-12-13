@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from PIL import Image
 import torch
 from torch import nn
-from PIL import Image
+
 
 from src.models.base import BaseReader, Reading, image_to_tensor
 from src.postprocessing.format import format_reading
@@ -95,19 +96,6 @@ class TrOCRReader(nn.Module, BaseReader):
             return_dict_in_generate=True,
             output_scores=True,
         )
-        # if self.processor is not None:
-        #     decoded = self.processor.batch_decode(result.sequences, skip_special_tokens=True)[0]
-        #     digits = [character for character in decoded if character.isdigit()][-5:]
-        #     text = format_reading("".join(digits)) if digits else "00000"
-        # else:
-        #     tokens = result.sequences[0].tolist()[1:]
-        #     digits = [
-        #         str((token - 2) % 10) for token in tokens if token not in (0, 1, 11)
-        #     ][:5]
-        #     text = format_reading("".join(digits))
-        # probabilities = [score[0].softmax(dim=-1).max().item() for score in result.scores[:5]]
-        # confidences = ([0.0] * max(0, 5 - len(probabilities)) + probabilities)[:5]
-        # return Reading(text, confidences, float(np.mean(confidences)))
 
         if self.processor is not None:
             decoded = self.processor.batch_decode(
