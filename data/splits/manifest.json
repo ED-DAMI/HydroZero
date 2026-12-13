@@ -1,0 +1,22 @@
+{
+  "seed": 42,
+  "val_ratio": 0.15,
+  "label_source": "data/raw/revised_recognition_5-digit_train_label/5-digit_train_rec_label_CSV.csv",
+  "images": {
+    "train": 10187,
+    "val": 1680,
+    "test": 2000
+  },
+  "unique_labels": {
+    "train": 2431,
+    "val": 430,
+    "test": 1268
+  },
+  "train_val_shared_labels": 0,
+  "test_images_with_label_seen_in_train_official": 1568,
+  "sha256": {
+    "train": "09463ebc77497d85e27129152d60b6fb11bfdf7c899807e5cdba5b7292ae8514",
+    "val": "ec10bc1e2fdf25810042c4b4d9b25bf754e3465489300cd38f37759960b27967",
+    "test": "bc3ab4e6f6b4e45c7eb525ad5fe09edbd7f7bf453ae7cfdbd00d95d7d962f4bf"
+  }
+}
