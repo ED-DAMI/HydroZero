@@ -25,6 +25,7 @@ from app.components import (
     section,
     sidebar_brand,
 )
+from app.prediction_clients import LocalPredictionClient, MockPredictionClient
 from src.models.base import BaseReader, Reading
 
 MODEL_NAMES = {
@@ -82,23 +83,47 @@ def _preview_meter_image() -> np.ndarray:
     cv2.rectangle(canvas, (135, 72), (845, 548), (223, 232, 232), thickness=-1)
     cv2.rectangle(canvas, (176, 112), (804, 506), (250, 251, 248), thickness=-1)
     cv2.putText(
-        canvas, "HYDROZERO / UI PREVIEW", (220, 176), cv2.FONT_HERSHEY_SIMPLEX,
-        0.85, (107, 83, 73), 2, cv2.LINE_AA,
+        canvas,
+        "HYDROZERO / UI PREVIEW",
+        (220, 176),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.85,
+        (107, 83, 73),
+        2,
+        cv2.LINE_AA,
     )
     cv2.rectangle(canvas, (215, 222), (765, 417), (223, 239, 229), thickness=-1)
     cv2.putText(
-        canvas, "METER INDEX m3", (250, 278), cv2.FONT_HERSHEY_SIMPLEX,
-        0.7, (115, 103, 83), 2, cv2.LINE_AA,
+        canvas,
+        "METER INDEX m3",
+        (250, 278),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        (115, 103, 83),
+        2,
+        cv2.LINE_AA,
     )
     for position, digit in enumerate("00427"):
         cv2.putText(
-            canvas, digit, (255 + position * 94, 382), cv2.FONT_HERSHEY_SIMPLEX,
-            3.1, (71, 55, 24), 5, cv2.LINE_AA,
+            canvas,
+            digit,
+            (255 + position * 94, 382),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            3.1,
+            (71, 55, 24),
+            5,
+            cv2.LINE_AA,
         )
     cv2.circle(canvas, (733, 348), 16, (43, 139, 197), thickness=-1)
     cv2.putText(
-        canvas, "ILLUSTRATION ONLY", (365, 468), cv2.FONT_HERSHEY_SIMPLEX,
-        0.65, (107, 83, 73), 2, cv2.LINE_AA,
+        canvas,
+        "ILLUSTRATION ONLY",
+        (365, 468),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.65,
+        (107, 83, 73),
+        2,
+        cv2.LINE_AA,
     )
     return cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
 
@@ -228,9 +253,7 @@ def main() -> None:
             "Seuil expérimental de revue", min_value=0.0, max_value=1.0, value=0.6, step=0.05
         )
         show_attention = st.checkbox("Afficher les cartes d'attention ViT")
-        preview_mode = st.checkbox(
-            "Aperçu d'interface · résultat fictif", key="hz-preview-mode"
-        )
+        preview_mode = st.checkbox("Aperçu d'interface · résultat fictif", key="hz-preview-mode")
         st.caption("Aperçu visuel uniquement; aucune performance modèle n'est mesurée.")
 
     hero()
@@ -250,9 +273,7 @@ def main() -> None:
             selected_example = st.selectbox(
                 "Ou choisir un exemple",
                 [NO_SELECTION, *examples],
-                format_func=lambda path: (
-                    NO_SELECTION if path == NO_SELECTION else Path(path).name
-                ),
+                format_func=lambda path: NO_SELECTION if path == NO_SELECTION else Path(path).name,
                 disabled=uploaded is not None,
                 key=f"hz-example-{input_version}",
             )
@@ -294,9 +315,7 @@ def main() -> None:
     if image_error:
         st.error(image_error)
 
-    job_key = (
-        f"{source_id}:{MODEL_NAMES[model_label]}:{int(preview_mode)}" if source_id else ""
-    )
+    job_key = f"{source_id}:{MODEL_NAMES[model_label]}:{int(preview_mode)}" if source_id else ""
     existing_job = st.session_state.get("hz_job")
     if job_key and existing_job is not None and existing_job.get("key") == job_key:
         job: dict[str, Any] | None = existing_job
@@ -311,7 +330,7 @@ def main() -> None:
             "status": "proposed",
             "editing": False,
             "edit_version": 0,
-            "reading": Reading("00427", [0.91, 0.88, 0.92, 0.86, 0.58], 0.58),
+            "reading": MockPredictionClient().predict(image),
         }
         st.session_state["hz_job"] = job
 
@@ -327,9 +346,7 @@ def main() -> None:
             run_reading = False
             if image is not None and not synthetic_illustration:
                 button_text = "Afficher l'aperçu fictif" if preview_mode else "Lancer la lecture"
-                run_reading = st.button(
-                    button_text, type="primary", key=f"hz-run-{job_key}"
-                )
+                run_reading = st.button(button_text, type="primary", key=f"hz-run-{job_key}")
 
     if run_reading:
         new_job: dict[str, Any] = {
@@ -342,9 +359,7 @@ def main() -> None:
             "edit_version": 0,
         }
         if preview_mode:
-            # Static, clearly-labelled sample output lets the review controls be exercised
-            # before weights or the large dataset are available.
-            new_job["reading"] = Reading("00427", [0.91, 0.88, 0.92, 0.86, 0.58], 0.58)
+            new_job["reading"] = MockPredictionClient().predict(image)
         else:
             with st.spinner("Analyse de l'image…"):
                 try:
@@ -352,11 +367,9 @@ def main() -> None:
                     if reader is None:
                         new_job.update(status="unavailable", message=notice)
                     else:
-                        from src.inference.pipeline import MeterReadingPipeline
-
-                        new_job["reading"] = MeterReadingPipeline(reader=reader).read(image)
+                        new_job["reading"] = LocalPredictionClient(reader).predict(image)
                         if show_attention and hasattr(reader, "attention_maps"):
-                            attention = getattr(reader, "attention_maps")
+                            attention = reader.attention_maps
                             if attention is not None:
                                 new_job["attention_image"] = (
                                     attention[0].mean(dim=0).detach().cpu().numpy()
@@ -364,7 +377,10 @@ def main() -> None:
                 except Exception as error:  # Surface a safe recovery path; details stay collapsed.
                     new_job.update(
                         status="error",
-                        message="La lecture n'a pas pu être terminée. Réessayez ou choisissez une autre image.",
+                        message=(
+                            "La lecture n'a pas pu être terminée. Réessayez ou choisissez "
+                            "une autre image."
+                        ),
                         detail=f"{type(error).__name__}: {error}",
                     )
         st.session_state["hz_job"] = new_job
@@ -372,11 +388,16 @@ def main() -> None:
 
     with result_column:
         if job is None:
-            empty_state("Aucune lecture pour l'instant", "Lancez une lecture pour voir le résultat ici.")
+            empty_state(
+                "Aucune lecture pour l'instant", "Lancez une lecture pour voir le résultat ici."
+            )
         elif job["status"] == "unavailable":
             st.error("Modèle indisponible")
             st.warning(job["message"])
-            st.info("Aucune prédiction n'a été produite. Chargez un checkpoint entraîné ou activez l'aperçu fictif.")
+            st.info(
+                "Aucune prédiction n'a été produite. Chargez un checkpoint entraîné ou activez "
+                "l'aperçu fictif."
+            )
         elif job["status"] == "error":
             st.error(job["message"])
             with st.expander("Détails techniques"):

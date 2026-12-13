@@ -5,8 +5,8 @@ import pytest
 import torch
 
 from src.models.base import BaseReader, Reading
-from src.models.cnn_multihead import CNNMultiHeadReader
 from src.models.classical.reader import ClassicalReader
+from src.models.cnn_multihead import CNNMultiHeadReader
 from src.models.crnn_ctc import CRNNCTCReader
 from src.models.trocr_reader import TrOCRReader
 from src.models.vit_multihead import ViTMultiHeadReader
@@ -26,7 +26,9 @@ from src.models.vit_queries import ViTQueriesReader
 )
 def test_readers_implement_common_contract(reader):
     assert isinstance(reader, BaseReader)
-    result = reader.predict(np.random.default_rng(42).integers(0, 256, (64, 224, 3), dtype=np.uint8))
+    result = reader.predict(
+        np.random.default_rng(42).integers(0, 256, (64, 224, 3), dtype=np.uint8)
+    )
     assert isinstance(result, Reading)
     assert isinstance(result.text, str) and len(result.text) == 5
     assert result.text.isdigit()
