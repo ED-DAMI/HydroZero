@@ -29,7 +29,7 @@ from app.prediction_clients import LocalPredictionClient, MockPredictionClient
 from src.models.base import BaseReader, Reading
 
 MODEL_NAMES = {
-    "CNN multi-têtes": "cnn_multihead",
+    "CNN multi-têtes": "cnn_multihead_strong",
     "CRNN + CTC": "crnn_ctc",
     "ViT multi-têtes": "vit_multihead",
     "ViT + requêtes": "vit_queries",
