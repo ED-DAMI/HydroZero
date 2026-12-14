@@ -26,7 +26,6 @@ class _CompactBackbone(nn.Module):
             nn.Conv2d(64, 128, 3, stride=2, padding=1),
             nn.BatchNorm2d(128),
             nn.ReLU(inplace=True),
-            nn.AdaptiveAvgPool2d(1),
         )
         self.num_features = 128
 
@@ -54,6 +53,9 @@ class CNNMultiHeadReader(nn.Module, BaseReader):
         if backbone not in self._BACKBONES:
             raise ValueError(f"Backbone non pris en charge : {backbone}")
         self.image_size = image_size
+        input_mean = (0.0, 0.0, 0.0)
+        input_std = (1.0, 1.0, 1.0)
+        self.normalize_input = False
         try:
             import timm
         except ImportError:
@@ -61,17 +63,41 @@ class CNNMultiHeadReader(nn.Module, BaseReader):
             features = self.backbone.num_features
         else:
             self.backbone = timm.create_model(
-                self._BACKBONES[backbone], pretrained=pretrained, num_classes=0
+                self._BACKBONES[backbone], pretrained=pretrained, num_classes=0, global_pool=""
             )
             features = self.backbone.num_features
+            pretrained_cfg = getattr(self.backbone, "pretrained_cfg", {})
+            if pretrained and isinstance(pretrained_cfg, dict):
+                input_mean = tuple(pretrained_cfg.get("mean", (0.485, 0.456, 0.406)))
+                input_std = tuple(pretrained_cfg.get("std", (0.229, 0.224, 0.225)))
+                self.normalize_input = True
+        self.register_buffer(
+            "_input_mean", torch.tensor(input_mean).view(1, 3, 1, 1), persistent=False
+        )
+        self.register_buffer(
+            "_input_std", torch.tensor(input_std).view(1, 3, 1, 1), persistent=False
+        )
         self.heads = nn.ModuleList([nn.Linear(features, num_classes) for _ in range(5)])
 
     def forward(self, image: torch.Tensor) -> torch.Tensor:
         """Retourne des logits de forme (B, 5, 10)."""
+        if self.normalize_input:
+            image = (image - self._input_mean) / self._input_std
         features = self.backbone(image)
-        if features.ndim > 2:
-            features = torch.nn.functional.adaptive_avg_pool2d(features, 1).flatten(1)
-        return torch.stack([head(features) for head in self.heads], dim=1)
+        if features.ndim != 4:
+            raise RuntimeError(
+                "Le backbone doit conserver une carte de caractéristiques 4D ; "
+                f"forme reçue : {tuple(features.shape)}"
+            )
+        position_features = (
+            torch.nn.functional.adaptive_avg_pool2d(features, output_size=(1, len(self.heads)))
+            .squeeze(2)
+            .transpose(1, 2)
+        )
+        return torch.stack(
+            [head(position_features[:, position]) for position, head in enumerate(self.heads)],
+            dim=1,
+        )
 
     @torch.inference_mode()
     def predict(self, image: Any) -> Reading:

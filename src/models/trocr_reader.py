@@ -28,12 +28,12 @@ class TrOCRReader(nn.Module, BaseReader):
         self.image_size = image_size
         self.processor: Any | None = None
         try:
-            from transformers import AutoProcessor
             from transformers import (
+                AutoProcessor,
                 TrOCRConfig,
-                ViTConfig,
                 VisionEncoderDecoderConfig,
                 VisionEncoderDecoderModel,
+                ViTConfig,
             )
         except ImportError as error:
             raise ImportError("TrOCRReader requiert le groupe runtime transformers.") from error

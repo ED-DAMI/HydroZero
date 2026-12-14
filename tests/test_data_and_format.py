@@ -13,9 +13,7 @@ def test_leading_zero_survives_csv_dataset_and_format(tmp_path):
     image_path = tmp_path / "sample.png"
     assert cv2.imwrite(str(image_path), np.zeros((64, 224, 3), dtype=np.uint8))
     csv_path = tmp_path / "split.csv"
-    pd.DataFrame([{"image_path": str(image_path), "label": "00427"}]).to_csv(
-        csv_path, index=False
-    )
+    pd.DataFrame([{"image_path": str(image_path), "label": "00427"}]).to_csv(csv_path, index=False)
 
     image, label, digits = MeterDataset(csv_path)[0]
 

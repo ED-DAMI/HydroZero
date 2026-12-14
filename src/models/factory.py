@@ -5,12 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from src.models.base import BaseReader
-from src.models.cnn_multihead import CNNMultiHeadReader
-from src.models.classical.reader import ClassicalReader
-from src.models.crnn_ctc import CRNNCTCReader
-from src.models.trocr_reader import TrOCRReader
-from src.models.vit_multihead import ViTMultiHeadReader
-from src.models.vit_queries import ViTQueriesReader
 
 
 def build_reader(config: dict[str, Any]) -> BaseReader:
@@ -20,32 +14,44 @@ def build_reader(config: dict[str, Any]) -> BaseReader:
     image_size = tuple(data_config.get("image_size", (64, 224)))
     name = model_config.get("name")
     if name == "baseline_hog_svm":
+        from src.models.classical.reader import ClassicalReader
+
         return ClassicalReader(model_config.get("classifier", "svm"), image_size)
     if name == "cnn_multihead":
+        from src.models.cnn_multihead import CNNMultiHeadReader
+
         return CNNMultiHeadReader(
             backbone=model_config.get("backbone", "resnet18"),
             pretrained=model_config.get("pretrained", False),
             image_size=image_size,
         )
     if name == "crnn_ctc":
+        from src.models.crnn_ctc import CRNNCTCReader
+
         return CRNNCTCReader(
             hidden_size=model_config.get("hidden_size", 128),
             num_classes=model_config.get("n_classes", 11),
             image_size=image_size,
         )
     if name == "vit_multihead":
+        from src.models.vit_multihead import ViTMultiHeadReader
+
         return ViTMultiHeadReader(
             backbone=model_config.get("backbone", "vit_tiny_patch16_224"),
             pretrained=model_config.get("pretrained", False),
             image_size=image_size,
         )
     if name == "vit_queries":
+        from src.models.vit_queries import ViTQueriesReader
+
         return ViTQueriesReader(
             backbone=model_config.get("backbone", "vit_tiny_patch16_224"),
             pretrained=model_config.get("pretrained", False),
             image_size=image_size,
         )
     if name == "trocr_small":
+        from src.models.trocr_reader import TrOCRReader
+
         return TrOCRReader(
             checkpoint=model_config.get("checkpoint", "microsoft/trocr-small-printed"),
             pretrained=model_config.get("pretrained", False),
