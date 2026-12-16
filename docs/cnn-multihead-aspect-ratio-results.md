@@ -1,31 +1,18 @@
 # CNN multi-head aspect-ratio experiment
 
-## Outcome
+## Frozen model and verified results
 
-The selected model uses the 5-digit recognition subset of the Word-Wheel Water Meter Dataset. Keeping the input crop at the source aspect ratio (`48 × 160` height × width) improved validation exact match compared with the earlier distorted `32 × 160` input. The final candidate was trained with a 40-epoch limit and selected by postprocessed validation exact match, using validation loss to break ties.
+The selected reader is a ResNet18 CNN with five 10-class digit heads, trained on the
+5-digit recognition subset of the Word-Wheel Water Meter Dataset. Its input is resized to
+`48 × 160` (height × width), preserving the source crop's `60:200` aspect ratio. The saved
+checkpoint is frozen for this experiment; no retraining was done during local verification.
 
-The checkpoint and prediction files were created in the Colab project at:
+The 40-epoch run selected the checkpoint from **epoch 37 of 40** (the checkpoint stores the
+zero-based epoch value `36`). Selection used postprocessed validation exact match, with
+validation loss as the tie-breaker. The checkpoint metadata reports validation loss
+`0.9950355893` and exact match `0.7988095238`.
 
-- `models/cnn_multihead_strong_aspect_40ep.pt`
-- `experiments/cnn_multihead_strong_aspect_40ep_val_predictions.csv`
-- `experiments/cnn_multihead_strong_aspect_40ep_test_predictions.csv`
-
-The model checkpoint is currently a Colab/Drive artifact; this report does not imply it has been added to the Git repository.
-
-## Configuration
-
-- Architecture: pretrained ResNet-18 CNN with five 10-class digit heads
-- Input size: `48 × 160` (height × width), matching the original crop's 60:200 aspect ratio
-- Training set: 10,187 images
-- Validation set: 1,680 images, split by reading label so a full reading value does not appear in both train and validation
-- Official test set: 2,000 images, kept out of training and checkpoint selection
-- Training cap: 40 epochs; patience: 6
-- Checkpoint selection: postprocessed validation exact match; validation loss breaks ties
-- Preprocessing: leading zeros preserved; rollover consistency postprocessing applied
-
-## Metrics
-
-| Metric | Validation (1,680 images) | Official test (2,000 images) |
+| Metric | Local validation (1,680 images) | Official test (2,000 images) |
 | --- | ---: | ---: |
 | Exact reading match | 79.88% | 93.50% |
 | Digit accuracy | 94.87% | 98.58% |
@@ -33,39 +20,124 @@ The model checkpoint is currently a Colab/Drive artifact; this report does not i
 | Final digit accuracy | 86.31% | 95.85% |
 | Final digit within one | 91.61% | 97.15% |
 
-Per-position accuracy:
+The **full validation split was evaluated locally and reproduced the documented metrics**.
+Local per-position accuracy was 98.63%, 96.49%, 97.62%, 95.30%, and 86.31%. The official
+test result and its other metrics were obtained earlier in Colab; the test split was not
+rerun locally.
 
-- Validation: 98.63%, 96.49%, 97.62%, 95.30%, 86.31%
-- Official test: 99.50%, 99.25%, 99.40%, 98.90%, 95.85%
+The checkpoint loaded successfully through the shared `MeterReadingPipeline` in a fresh
+local process. For the smoke test, target `00029` produced prediction `00029`. The test
+suppressed the unnecessary pretrained-weight fetch while retaining the configured ResNet18
+ImageNet input normalization; the saved checkpoint supplied the trained model parameters.
+All **42 unit tests passed** in the local environment.
 
-The best logged validation exact match was 79.88% (epochs 33 and 37 rounded to the same percentage); epoch 37 had the lower validation loss of those two. Evaluation of the saved checkpoint reproduced 79.88% validation exact match.
+## Checkpoint installation for teammates
 
-## Split-integrity audit
+Obtain `cnn_multihead_strong_aspect_40ep.pt` from the team's shared model-artifact storage
+(currently `HydroZero-runs/cnn_multihead_strong_aspect_40ep.pt`). Place it at this exact
+repository-relative path:
 
-- Train: 10,187 rows and unique image paths
-- Validation: 1,680 rows and unique image paths
-- Test: 2,000 rows and unique image paths
-- Shared image paths: zero for every split pair
-- Missing or unreadable images: zero
-- Exact decoded-image duplicates across splits: zero
-- Shared reading-label values: zero between train and validation; 758 between train and test; 137 between validation and test
-
-The audit found no direct image-path overlap or exact decoded-image duplicates. Reading-label overlap is distinct from image overlap. Validation is deliberately stricter because it holds entire reading values out of training, while the official test set contains some values also seen in training. Therefore, the validation and test scores describe different split conditions; the score gap should be reported rather than treated as a like-for-like comparison.
-
-## Interpretation and next action
-
-The aspect-preserving input gave a large validation improvement over the earlier `32 × 160` run, supporting the choice to preserve the crop geometry. The official test result is 93.50% exact match on the provided benchmark split. Keep this checkpoint fixed and do not tune further against test results.
-
-The Hugging Face unauthenticated-request warning did not prevent training or evaluation. The supplied 40-epoch log does not include a PyTorch device line, so this report does not claim which device ran that experiment.
-
-## Reproduction
-
-From the repository root, with the dataset and generated splits available:
-
-```bash
-python -m src.training.train --config configs/cnn_multihead_strong_aspect_40ep.yaml
-python -m src.evaluation.evaluate --config configs/cnn_multihead_strong_aspect_40ep.yaml --weights models/cnn_multihead_strong_aspect_40ep.pt --split val
-python -m src.evaluation.evaluate --config configs/cnn_multihead_strong_aspect_40ep.yaml --weights models/cnn_multihead_strong_aspect_40ep.pt --split test
+```text
+models/cnn_multihead_strong_aspect_40ep.pt
 ```
 
-The matching source code and run configuration are now present in the local branch. The checkpoint and prediction CSVs remain Colab/Drive artifacts; they are not present in the local `models/` or `experiments/` folders and are not included in Git. The reported metrics came from the Colab evaluation outputs supplied for this run.
+The checkpoint is intentionally ignored by Git because it is a trained binary artifact.
+After copying it, verify its SHA-256 before using it:
+
+```powershell
+New-Item -ItemType Directory -Force models | Out-Null
+Copy-Item "<downloaded-checkpoint-path>" "models\cnn_multihead_strong_aspect_40ep.pt"
+(Get-FileHash "models\cnn_multihead_strong_aspect_40ep.pt" -Algorithm SHA256).Hash
+```
+
+```bash
+mkdir -p models
+cp <downloaded-checkpoint-path> models/cnn_multihead_strong_aspect_40ep.pt
+sha256sum models/cnn_multihead_strong_aspect_40ep.pt
+```
+
+Expected SHA-256:
+
+```text
+875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222
+```
+
+Run evaluation from the repository root after installing the dataset and the unchanged
+split files:
+
+```bash
+python -m src.evaluation.evaluate \
+  --config configs/cnn_multihead_strong_aspect_40ep.yaml \
+  --weights models/cnn_multihead_strong_aspect_40ep.pt \
+  --split val
+```
+
+The inference configuration has no detector configured. The pipeline input must therefore
+already be a cropped meter-display image. For a single-image smoke test, run:
+
+```bash
+python -m src.inference.pipeline \
+  --config configs/cnn_multihead_strong_aspect_40ep.yaml \
+  --weights models/cnn_multihead_strong_aspect_40ep.pt \
+  --image path/to/cropped-display.jpg
+```
+
+The CLI prints a zero-padded five-digit reading and a confidence, for example
+`00029 (confiance 0.991)`. Application callers receive a `Reading` with `text`, five
+`digit_confidences`, and aggregate `confidence` fields.
+
+## Configuration and split integrity
+
+- Architecture: ResNet18 with five independent digit heads and 10 classes per head
+- Input size: `48 × 160` (height × width)
+- Training / validation / official test: 10,187 / 1,680 / 2,000 images
+- Training cap: 40 epochs; patience: 6; checkpoint selected by postprocessed validation
+  exact match, with validation loss breaking ties
+- Leading zeros are retained; rollover consistency postprocessing is applied
+- Validation keeps complete reading labels together; no image paths are shared between
+  splits, and the audit found no missing/unreadable files or exact decoded-image duplicates
+- Reading-label overlap is zero between train and validation, 758 between train and test,
+  and 137 between validation and test. The validation and official test scores therefore
+  describe different split conditions.
+
+The checkpoint's embedded training config matches the current run configuration apart
+from the current YAML's explicit `train.selection_metric` field. The checkpoint records
+the equivalent selection metadata as `postprocessed_exact_match`.
+
+## Environment notes and remaining limitations
+
+The local verification used Python 3.11.9 and CPU PyTorch. The repository's `.python-version`
+currently says 3.14.5, while the existing `.venv` uses 3.11.9 and has
+`include-system-site-packages = true`. Do not replace the working environment until a
+separate clean environment has been verified. Recommended reproducibility approach:
+create a separate Python 3.11.9 environment with system packages disabled, install from the
+repository's `uv.lock`, then confirm `pip check`, all unit tests, checkpoint loading, and
+CPU inference before adopting it.
+
+The current environment audit found these issues:
+
+- `pip check` reports inherited package conflicts because the virtual environment exposes
+  system packages. Reported examples include Streamlit 1.56.0 requiring Pillow below 13
+  while Pillow 13.0.0 is installed. It also reports unrelated inherited conflicts among
+  Airflow and its providers, Connexion, Flask-Limiter, Google API and OpenTelemetry protobuf
+  packages, `limits`/`packaging`, markdown-it plugins, and `types-requests`/urllib3.
+- Installed Matplotlib metadata is 3.10.1, below the project's declared `>=3.10.9`.
+- Installed `opencv-python` distribution metadata is 5.0.0.93, below the declared
+  `>=5.1.0.95`, although the imported `cv2` reports 5.1.0; `cv2` imports and the test
+  suite passed in the current environment.
+- ONNX and ONNX Runtime are not installed. They are not needed for PyTorch inference, but
+  ONNX export/runtime workflows are unavailable in this environment.
+
+The run YAML sets `model.pretrained: true`. On a fresh machine without cached ResNet18
+pretrained weights, constructing the reader may try to contact the model hub before loading
+the fine-tuned checkpoint. The checkpoint contains the trained model parameters, so this
+initial download is unnecessary, but removing that dependency is a separate deployment
+change and has not been implemented in this documentation-only update. The successful
+pipeline smoke test skipped that fetch within its verification process; it did not change
+the project's inference code or training behavior.
+
+## Reproduction record
+
+The earlier Colab run reported the official test exact match of 93.50%. That result is
+preserved as a reported benchmark result and was not recomputed locally. Do not tune this
+frozen checkpoint against the official test split.
