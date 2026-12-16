@@ -10,7 +10,7 @@ htmlcov/
 data/raw/
 data/processed/
 experiments/
-models/*.pt
+
 models/*.onnx
 *.egg-info/
 
