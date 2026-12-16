@@ -19,6 +19,7 @@ train:
   scheduler: cosine
   freeze_epochs: 1
   patience: 4
+  selection_metric: exact_match
 evaluation:
   batch_size: 64
 augmentations:

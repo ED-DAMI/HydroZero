@@ -6,7 +6,8 @@ The baseline CNN recipe trained for three epochs. It was still improving at the
 last epoch, and validation accuracy showed the final two digit positions were
 especially weak. The stronger recipe trains for up to 15 epochs, keeps the same
 official train/validation/test splits, uses the existing training augmentations,
-and selects the checkpoint with the lowest validation loss.
+and selects the checkpoint with the highest end-to-end validation exact match.
+Validation loss breaks ties.
 
 Run from the repository root:
 
@@ -22,10 +23,18 @@ checkpoint from the local dataset.
 
 Metrics use five-character exact match, per-digit accuracy, character error
 rate (CER), and per-position digit accuracy. Training and checkpoint selection
-used the training and validation splits only. The selected checkpoint was the
-epoch 14 checkpoint (zero-based metadata), with validation loss 3.45708; epoch
-15 was slightly worse. The held-out test split was evaluated once after model
-selection.
+used the training and validation splits only. The original saved checkpoint
+came from zero-based epoch 13, selected by validation loss 3.45708. Its
+end-to-end validation exact match is 34.05%. The original training log's raw
+per-head exact match peaked at 34.17% in zero-based epochs 11 and 12. The recipe
+now selects by end-to-end validation exact match, using validation loss to break
+ties; rerun the command above to regenerate a checkpoint with that selection
+rule. The held-out test split was not re-evaluated for this follow-up.
+
+Validation-only error inspection found the largest remaining gap in the last
+two positions (64.82% and 45.12% accuracy). The most frequent final-position
+confusions were target `4` read as `2` (48 cases) and target `7` read as `2`
+(25 cases), pointing to trailing-wheel detail as the next training target.
 
 | Split / checkpoint | Exact reading | Digit accuracy | CER | Digit positions 1–5 |
 | --- | ---: | ---: | ---: | --- |
