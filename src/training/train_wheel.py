@@ -63,19 +63,19 @@ def digits_of(labels: list[str]) -> np.ndarray:
 
 def augment(x: torch.Tensor) -> torch.Tensor:
     """Petites déformations (décalage, échelle, rotation) et variation de contraste."""
-    count = x.shape[0]
-    angle = (torch.rand(count) * 2 - 1) * math.radians(6)
-    scale = 1 + (torch.rand(count) * 2 - 1) * 0.10
-    shift_x = (torch.rand(count) * 2 - 1) * 0.10
-    shift_y = (torch.rand(count) * 2 - 1) * 0.12
+    count, device = x.shape[0], x.device
+    angle = (torch.rand(count, device=device) * 2 - 1) * math.radians(6)
+    scale = 1 + (torch.rand(count, device=device) * 2 - 1) * 0.10
+    shift_x = (torch.rand(count, device=device) * 2 - 1) * 0.10
+    shift_y = (torch.rand(count, device=device) * 2 - 1) * 0.12
     cos, sin = torch.cos(angle) / scale, torch.sin(angle) / scale
     theta = torch.stack(
         [torch.stack([cos, -sin, shift_x], dim=1), torch.stack([sin, cos, shift_y], dim=1)], dim=1
     )
     grid = functional.affine_grid(theta, list(x.shape), align_corners=False)
     x = functional.grid_sample(x, grid, padding_mode="border", align_corners=False)
-    contrast = 0.7 + torch.rand(count, 1, 1, 1) * 0.6
-    brightness = (torch.rand(count, 1, 1, 1) * 2 - 1) * 0.15
+    contrast = 0.7 + torch.rand(count, 1, 1, 1, device=device) * 0.6
+    brightness = (torch.rand(count, 1, 1, 1, device=device) * 2 - 1) * 0.15
     return (x * contrast + brightness).clamp(0, 1)
 
 
@@ -96,8 +96,17 @@ def evaluate(
     }
 
 
+def pick_device(name: str) -> torch.device:
+    """Choisit le périphérique : GPU si disponible (``auto``), sinon processeur."""
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "cpu"
+    return torch.device(name)
+
+
 def train(args: argparse.Namespace) -> None:
     """Entraîne, estime l'orientation à chaque tour et garde le meilleur modèle sur val."""
+    device = pick_device(args.device)
+    print(f"Périphérique : {device}")
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
     started = time.time()
@@ -109,7 +118,7 @@ def train(args: argparse.Namespace) -> None:
     up_val, rot_val = build_cases(val_paths)
     y_train, y_val = digits_of(train_labels), digits_of(val_labels)
 
-    net = WheelNet(width=args.width)
+    net = WheelNet(width=args.width).to(device)
     steps_per_epoch = math.ceil(len(train_paths) * 5 / args.batch_size)
     total_steps = args.rounds * args.epochs_per_round * steps_per_epoch
     optimizer = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -123,11 +132,11 @@ def train(args: argparse.Namespace) -> None:
 
     for round_index in range(args.rounds):
         cases = np.where(rotated[:, None, None, None], rot_train, up_train)
-        wheels = torch.from_numpy(cases.reshape(-1, CASE_HEIGHT, CASE_WIDTH))
-        targets = torch.from_numpy(y_train.reshape(-1))
+        wheels = torch.from_numpy(cases.reshape(-1, CASE_HEIGHT, CASE_WIDTH)).to(device)
+        targets = torch.from_numpy(y_train.reshape(-1)).to(device)
         for epoch in range(args.epochs_per_round):
             net.train()
-            order = torch.randperm(len(wheels))
+            order = torch.randperm(len(wheels), device=device)
             running = 0.0
             for start in range(0, len(order), args.batch_size):
                 batch = order[start : start + args.batch_size]
@@ -150,7 +159,8 @@ def train(args: argparse.Namespace) -> None:
         print(f"== fin du tour {round_index}: {json.dumps(metrics)}")
         if metrics["exact_match"] > best_exact:  # type: ignore[operator]
             best_exact = float(metrics["exact_match"])  # type: ignore[arg-type]
-            torch.save({"model": net.state_dict(), "width": args.width, "val": metrics}, out)
+            state = {key: value.cpu() for key, value in net.state_dict().items()}
+            torch.save({"model": state, "width": args.width, "val": metrics}, out)
 
     orientation = pd.DataFrame({"image_path": train_paths, "rotated": rotated, "margin": margin})
     orientation.to_csv(out.with_name(out.stem + "_orientation_train.csv"), index=False)
@@ -164,10 +174,17 @@ def train(args: argparse.Namespace) -> None:
         evaluate_test(args, out, set(train_labels) | set(val_labels))
 
 
+def evaluate_only(args: argparse.Namespace) -> None:
+    """Évalue un checkpoint déjà entraîné sur le test officiel, sans réentraîner."""
+    _, train_labels = read_split(Path(args.splits) / "train.csv")
+    _, val_labels = read_split(Path(args.splits) / "val.csv")
+    evaluate_test(args, Path(args.out), set(train_labels) | set(val_labels))
+
+
 def evaluate_test(args: argparse.Namespace, checkpoint: Path, seen_labels: set[str]) -> None:
     """Évaluation finale sur le test officiel, séparée entre index vus et jamais vus."""
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    net = WheelNet(width=state["width"])
+    net = WheelNet(width=state["width"]).to(pick_device(args.device))
     net.load_state_dict(state["model"])
     paths, labels = read_split(Path(args.splits) / "test.csv")
     upright, rotated = build_cases(paths)
@@ -199,8 +216,14 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--width", type=int, default=16)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--eval-test", action="store_true")
-    train(parser.parse_args())
+    parser.add_argument("--device", default="auto", help="auto, cpu ou cuda")
+    parser.add_argument("--eval-test", action="store_true", help="entraîne puis évalue le test")
+    parser.add_argument("--eval-only", action="store_true", help="évalue --out sans réentraîner")
+    args = parser.parse_args()
+    if args.eval_only:
+        evaluate_only(args)
+    else:
+        train(args)
 
 
 if __name__ == "__main__":
