@@ -17,7 +17,11 @@ def _validate_pairs(predictions: Sequence[str], targets: Sequence[str]) -> None:
 def exact_match(predictions: Sequence[str], targets: Sequence[str]) -> float:
     """Proportion d'index entièrement corrects."""
     _validate_pairs(predictions, targets)
-    return float(np.mean([prediction == target for prediction, target in zip(predictions, targets)]))
+    return float(
+        np.mean(
+            [prediction == target for prediction, target in zip(predictions, targets, strict=True)]
+        )
+    )
 
 
 def digit_accuracy(predictions: Sequence[str], targets: Sequence[str]) -> float:
@@ -27,7 +31,7 @@ def digit_accuracy(predictions: Sequence[str], targets: Sequence[str]) -> float:
         return 0.0
     correct = sum(
         prediction[index] == target[index]
-        for prediction, target in zip(predictions, targets)
+        for prediction, target in zip(predictions, targets, strict=True)
         for index in range(5)
     )
     return correct / (5 * len(targets))
@@ -39,7 +43,14 @@ def position_accuracy(predictions: Sequence[str], targets: Sequence[str]) -> lis
     if not targets:
         return [0.0] * 5
     return [
-        float(np.mean([prediction[index] == target[index] for prediction, target in zip(predictions, targets)]))
+        float(
+            np.mean(
+                [
+                    prediction[index] == target[index]
+                    for prediction, target in zip(predictions, targets, strict=True)
+                ]
+            )
+        )
         for index in range(5)
     ]
 
@@ -50,7 +61,7 @@ def character_error_rate(predictions: Sequence[str], targets: Sequence[str]) -> 
     if not targets:
         return 0.0
     total_errors = 0
-    for prediction, target in zip(predictions, targets):
+    for prediction, target in zip(predictions, targets, strict=True):
         previous = list(range(len(target) + 1))
         for row, left in enumerate(prediction, 1):
             current = [row]
@@ -69,7 +80,12 @@ def last_digit_within_one(predictions: Sequence[str], targets: Sequence[str]) ->
     if not targets:
         return 0.0
     return float(
-        np.mean([abs(int(prediction[-1]) - int(target[-1])) <= 1 for prediction, target in zip(predictions, targets)])
+        np.mean(
+            [
+                abs(int(prediction[-1]) - int(target[-1])) <= 1
+                for prediction, target in zip(predictions, targets, strict=True)
+            ]
+        )
     )
 
 
