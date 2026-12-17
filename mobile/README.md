@@ -1,17 +1,46 @@
-# mobile
+# Application mobile ParkVision
 
-A new Flutter project.
+Application Flutter en français pour photographier ou sélectionner un compteur,
+recadrer les chiffres, comparer les modèles et vérifier les lectures.
 
-## Getting Started
+## Lancer l’application
 
-This project is a starting point for a Flutter application.
+Depuis ce dossier :
 
-A few resources to get you started if this is your first Flutter project:
+```powershell
+flutter pub get
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+L’adresse par défaut `http://10.0.2.2:8000` convient à l’émulateur Android
+lorsque l’API tourne sur le même ordinateur. Sur un téléphone physique ou un
+simulateur iOS, ouvrez **Réglages** et saisissez l’adresse IP locale de
+l’ordinateur, par exemple `http://192.168.1.10:8000`. L’API doit écouter sur
+une interface réseau accessible par le téléphone (par exemple `0.0.0.0`) et
+les deux appareils doivent être sur le même réseau.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Contrat HTTP attendu
+
+- `GET /health` : code HTTP 2xx si le serveur est prêt.
+- `GET /models` :
+
+  ```json
+  {"models":[{"id":"crnn_ctc","name":"CRNN CTC"}]}
+  ```
+
+- `POST /predict` : multipart avec `file` (JPEG) et `model` (identifiant du
+  modèle). La réponse JSON doit contenir `text` (chaîne), `confidence` (nombre
+  entre 0 et 1, ou pourcentage entre 0 et 100) et `duration_ms` (nombre).
+
+## HTTP en développement
+
+Pour faciliter les essais sur un réseau local, Android autorise le trafic HTTP
+non chiffré et iOS désactive la restriction ATS générale dans ses fichiers de
+configuration natifs. Ces réglages ne conviennent qu’au développement : avant
+une distribution, utilisez HTTPS et retirez `android:usesCleartextTraffic`
+ainsi que l’exception `NSAppTransportSecurity` correspondante.
+
+L’historique et l’adresse de l’API sont stockés sur l’appareil avec
+`shared_preferences`. Les miniatures sont stockées avec les entrées d’historique ;
+l’image envoyée est redimensionnée à 1280 pixels maximum et encodée en JPEG
+qualité 85.
