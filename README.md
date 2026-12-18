@@ -64,7 +64,7 @@ Les statuts ci-dessous reflètent les preuves consignées dans ce dépôt. Les e
 - **Lecteur retenu pour la démonstration :** ResNet18 avec cinq têtes de classification, entraîné sur des recadrages de cinq roues. Le modèle redimensionne l'entrée en `48×160` et préserve les zéros initiaux sous forme de chaîne.
 - **Validation locale :** 1 680 images ; exact match **79,88 %**, exactitude par chiffre **94,87 %**, CER **5,06 %**. Le meilleur checkpoint est l'époque 37 sur 40.
 - **Test officiel :** exact match **93,50 %**, exactitude par chiffre **98,58 %**, CER **1,38 %**, résultats obtenus sur Colab et consignés par l'équipe ; ils n'ont pas été recalculés dans la vérification locale décrite ici.
-- **Vérifications logicielles :** 135 tests passent ; Ruff lint et format passent. Le parcours local HTTP a prédit `00029` pour l'exemple de validation `train889.jpg` et a rejeté une image invalide.
+- **Vérifications logicielles :** 149 tests passent localement (un avertissement de dépréciation Starlette) ; Ruff lint et format ont passé pour les changements API CNN de la PR #44. Le parcours local HTTP a prédit `00029` pour l'exemple de validation `train889.jpg` et a rejeté une image invalide.
 - **Artefact local (non versionné) :** `models/cnn_multihead_strong_aspect_40ep.pt`, SHA-256 `875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`.
 - **Limites :** l'image doit être recadrée sur les cinq roues ; le détecteur n'est pas disponible. Les scores de confiance sont non calibrés. L'API HTTP est destinée au développement local, sans authentification ni TLS.
 
@@ -327,7 +327,7 @@ n'expose pas de CLI installée nommée `hydrozero`.
 
 ```text
 HydroZero/
-├── app/                 # interface Streamlit et clients de prédiction
+├── app/                 # interface Streamlit, API mobile et clients de prédiction
 ├── configs/             # configurations YAML des lecteurs et évaluations
 ├── data/                # dataset local et splits générés (non versionnés)
 ├── docs/                # documentation d'expérience, interface et API
@@ -346,9 +346,10 @@ HydroZero/
 └── tests/               # tests unitaires et d'intégration
 ```
 
-Les données brutes et le checkpoint CNN retenu sont locaux et ne sont pas
-commités. Le dépôt contient déjà deux anciens checkpoints CRNN ; ne pas ajouter
-de nouveaux poids entraînés. Le chemin et checksum du CNN retenu figurent dans
+Les données brutes et le checkpoint ResNet18 retenu sont locaux et ne sont pas
+commités. Le dépôt contient déjà deux anciens checkpoints CRNN et l’artefact
+expérimental `experiments/wheel_cnn.pt` ; ne pas ajouter de nouveaux poids
+entraînés. Le chemin et checksum du CNN retenu figurent dans
 [`docs/cnn-multihead-strong.md`](docs/cnn-multihead-strong.md).
 
 ---
@@ -386,7 +387,7 @@ dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md
 
 ## 8. Modèles et méthodologie
 
-### Quatre méthodes principales (P0)
+### Familles principales et variante CNN par roue (P0)
 
 Le choix final est **décidé par les essais**, sans favori présumé.
 
@@ -395,6 +396,7 @@ Le choix final est **décidé par les essais**, sans favori présumé.
 | **M1** | **Classique** | Segmentation en 5 cases (zones fixes ou profils de projection) → HOG (± LBP) → SVM / RF / kNN | Baseline interprétable ; fragile aux transitions et reflets |
 | **M2** | **OCR prêt à l'emploi** | Tesseract et/ou EasyOCR, liste blanche `0-9` | Plancher sans entraînement ; longueur de sortie non garantie |
 | **M3** | **CNN multi-têtes** | Image entière → backbone (ResNet18 par défaut ; MobileNetV3 / EfficientNet-B0 en variante) → **5 têtes softmax à 10 classes** | Sortie de longueur fixe ; probabilités par position natives |
+| **M3-W** | **CNN partagé par roue + orientation** | Un petit CNN partagé lit les cinq cases de 40×60 ; l’inférence compare les orientations droite et retournée de 180° | Variante expérimentale ; scores bruts non calibrés |
 | **M4** | **CRNN + CTC** | CNN + BiLSTM + perte CTC, décodage glouton / beam | Sans segmentation explicite ; risque sur chiffres répétés |
 
 *Pas de modèle « favori » avant résultats : les avantages attendus ci-dessus sont des hypothèses à confirmer ou infirmer.*
@@ -614,6 +616,20 @@ Les résultats par difficulté, calibration et comparaison complète des
 modèles restent à établir. La lecture de l'exemple `train889.jpg` donnant
 `00029` est un test d'intégration, pas une métrique de performance.
 
+### Variante CNN partagée par roue (contribution intégrée de l’équipe)
+
+`WheelCNNReader` segmente l’image recadrée en cinq cases, applique le même petit
+CNN à chaque case et compare les lectures dans les orientations droite et
+retournée. Les artefacts d’expérience consignent un exact match de validation
+de **93,10 %** (meilleur des quatre rounds) et un exact match de test officiel
+de **98,70 %** sur 2 000 images, dont 1 568 index vus et 432 index inédits.
+Ces chiffres proviennent de `experiments/wheel_cnn.json` et
+`experiments/wheel_cnn_test.json` ; ils n’ont pas été recalculés lors de la
+vérification locale de cette branche et ne constituent pas une comparaison
+contrôlée avec le ResNet18 ci-dessus. Le fichier `experiments/wheel_cnn.pt` est
+un checkpoint suivi par Git. L’interface de démonstration et l’API continuent
+de servir uniquement le ResNet18 vérifié.
+
 ---
 
 <a id="application"></a>
@@ -700,7 +716,9 @@ uv sync --group dev
 uv run python --version
 ```
 
-Pour utiliser un environnement existant, vérifiez d'abord son interpréteur Python ; créez un environnement séparé si `.venv` utilise une autre version. Les données brutes et le checkpoint CNN 40 époques ne sont pas inclus dans Git. Le dépôt contient deux anciens checkpoints CRNN ; ne pas ajouter de nouveaux poids.
+Pour utiliser un environnement existant, vérifiez d'abord son interpréteur Python ; créez un environnement séparé si `.venv` utilise une autre version. Les données brutes et le checkpoint CNN 40 époques ne sont pas inclus dans Git.
+Le dépôt contient deux anciens checkpoints CRNN et l’artefact expérimental
+`experiments/wheel_cnn.pt` ; ne pas ajouter de nouveaux poids.
 
 ### Installation des données
 
@@ -799,8 +817,10 @@ uv run --no-sync ruff format --check .
 uv run --no-sync python -m pytest -q
 ```
 
-La dernière exécution locale a passé **135 tests**. Les tests couvrent notamment le
-format cinq chiffres, lecteurs et chargement de checkpoint, métriques et
+La dernière exécution locale après synchronisation de `develop` a passé
+**149 tests** (un avertissement Starlette concernant un alias AnyIO déprécié).
+Les tests couvrent notamment le format cinq chiffres, lecteurs et chargement de
+checkpoint, métriques et
 statistiques, cohérence des roues, splits officiels, clients de prédiction,
 pipeline/API et évaluation.
 
