@@ -1,0 +1,78 @@
+{
+  "args": {
+    "splits": "data/splits",
+    "out": "/content/drive/MyDrive/hydrozero_models/wheel_cnn.pt",
+    "rounds": 4,
+    "epochs_per_round": 6,
+    "batch_size": 128,
+    "lr": 0.002,
+    "width": 16,
+    "seed": 42,
+    "device": "cuda",
+    "eval_test": false,
+    "eval_only": false
+  },
+  "history": [
+    {
+      "exact_match": 0.861904761904762,
+      "per_position": [
+        0.9935,
+        0.9756,
+        0.9631,
+        0.9548,
+        0.9012
+      ],
+      "rotated_chosen": 0.48571428656578064,
+      "orientation_agrees_with_label": 0.9779761904761904,
+      "round": 0,
+      "train_rotated": 0.48748404829684894,
+      "train_margin_median": 7.3347272872924805
+    },
+    {
+      "exact_match": 0.9077380952380952,
+      "per_position": [
+        0.9958,
+        0.9792,
+        0.9738,
+        0.9738,
+        0.9274
+      ],
+      "rotated_chosen": 0.48571428656578064,
+      "orientation_agrees_with_label": 0.9809523809523809,
+      "round": 1,
+      "train_rotated": 0.48748404829684894,
+      "train_margin_median": 12.52088737487793
+    },
+    {
+      "exact_match": 0.930952380952381,
+      "per_position": [
+        0.9958,
+        0.9851,
+        0.9774,
+        0.9762,
+        0.9446
+      ],
+      "rotated_chosen": 0.4863095283508301,
+      "orientation_agrees_with_label": 0.9839285714285714,
+      "round": 2,
+      "train_rotated": 0.48748404829684894,
+      "train_margin_median": 13.122806549072266
+    },
+    {
+      "exact_match": 0.9261904761904762,
+      "per_position": [
+        0.997,
+        0.9839,
+        0.9774,
+        0.9738,
+        0.9411
+      ],
+      "rotated_chosen": 0.4863095283508301,
+      "orientation_agrees_with_label": 0.9851190476190477,
+      "round": 3,
+      "train_rotated": 0.48748404829684894,
+      "train_margin_median": 13.434830665588379
+    }
+  ],
+  "seconds": 152.6855788230896
+}
