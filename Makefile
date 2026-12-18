@@ -1,6 +1,6 @@
 CONFIG ?= configs/cnn_multihead.yaml
 
-.PHONY: sync train eval app test lint
+.PHONY: sync train eval app api test lint
 
 sync:
 	uv sync
@@ -13,6 +13,9 @@ eval:
 
 app:
 	uv run streamlit run app/streamlit_app.py
+
+api:
+	uv run uvicorn app.api:app --host 0.0.0.0 --port 8000
 
 test:
 	uv run pytest
