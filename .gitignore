@@ -10,8 +10,11 @@ htmlcov/
 data/raw/
 data/processed/
 experiments/
-models/*.pt
+
+# Local CNN experiment artifacts stay out of Git; track their recipes under configs/.
+models/cnn_*.pt
+models/cnn_*.yaml
 models/*.onnx
 *.egg-info/
 
-.env 
+.env
