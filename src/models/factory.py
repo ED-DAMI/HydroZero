@@ -40,6 +40,14 @@ def build_reader(config: dict[str, Any], *, checkpoint_loaded: bool = False) -> 
             num_classes=model_config.get("n_classes", 11),
             image_size=image_size,
         )
+    if name == "crnn_ctc_legacy":
+        from src.models.crnn_ctc_legacy import LegacyCRNNCTCReader
+
+        return LegacyCRNNCTCReader(
+            hidden_size=model_config.get("hidden_size", 256),
+            num_classes=model_config.get("n_classes", 11),
+            image_size=image_size,
+        )
     if name == "vit_multihead":
         from src.models.vit_multihead import ViTMultiHeadReader
 
