@@ -8,6 +8,7 @@ from src.models.base import BaseReader, Reading
 from src.models.classical.reader import ClassicalReader
 from src.models.cnn_multihead import CNNMultiHeadReader
 from src.models.crnn_ctc import CRNNCTCReader
+from src.models.crnn_ctc_legacy import LegacyCRNNCTCReader
 from src.models.trocr_reader import TrOCRReader
 from src.models.vit_multihead import ViTMultiHeadReader
 from src.models.vit_queries import ViTQueriesReader
@@ -18,6 +19,7 @@ from src.models.vit_queries import ViTQueriesReader
     [
         CNNMultiHeadReader(backbone="resnet18", pretrained=False),
         CRNNCTCReader(),
+        LegacyCRNNCTCReader(),
         ViTMultiHeadReader(backbone="vit_tiny_patch16_224", pretrained=False),
         ViTQueriesReader(backbone="vit_tiny_patch16_224", pretrained=False),
         TrOCRReader(pretrained=False),
