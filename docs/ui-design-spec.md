@@ -3,7 +3,18 @@
 **Owner:** Israe
 
 **Gantt item:** Task 12 — Website UX/UI design
-**Status:** Adopted navy/aqua visual reference; implemented in the Streamlit MVP
+**Status:** Review-ready visual design; implemented in the Streamlit MVP. Team sign-off is still pending.
+
+**Visual review artifact:** [Offline HydroZero mockup](ui/hydrozero-review-mockup.html) · [Desktop render](ui/hydrozero-review-desktop.png) · [Mobile render](ui/hydrozero-review-mobile.png)
+
+The static mockup uses only local HTML/CSS and contains no real prediction or
+dataset image. Its displayed `00427` and `58%` are illustrative, its controls
+are intentionally inactive, and the upload limit matches the current app
+(20 MB). Chrome device emulation rendered it at 1440×1400 and 390×2100. A
+responsive sweep at widths 320, 360, 390, 640, 641, 720, 800, 840, 841, 920,
+921, 1024, 1100, 1120, 1121, 1280, and 1440 px found no horizontal overflow.
+This artifact is ready for team review, but no teammate approval has been
+recorded yet.
 
 ## 1. Product goal
 
