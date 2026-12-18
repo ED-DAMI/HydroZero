@@ -48,6 +48,7 @@ class CNNMultiHeadReader(nn.Module, BaseReader):
         pretrained: bool = False,
         num_classes: int = 10,
         image_size: tuple[int, int] = (64, 224),
+        normalize_input: bool | None = None,
     ) -> None:
         super().__init__()
         if backbone not in self._BACKBONES:
@@ -56,21 +57,25 @@ class CNNMultiHeadReader(nn.Module, BaseReader):
         input_mean = (0.0, 0.0, 0.0)
         input_std = (1.0, 1.0, 1.0)
         self.normalize_input = False
+        should_normalize = pretrained if normalize_input is None else normalize_input
         try:
             import timm
         except ImportError:
             self.backbone = _CompactBackbone()
             features = self.backbone.num_features
+            # Keep the historical fallback behavior unless normalization is
+            # explicitly requested by an inference configuration.
+            self.normalize_input = bool(normalize_input) if normalize_input is not None else False
         else:
             self.backbone = timm.create_model(
                 self._BACKBONES[backbone], pretrained=pretrained, num_classes=0, global_pool=""
             )
             features = self.backbone.num_features
             pretrained_cfg = getattr(self.backbone, "pretrained_cfg", {})
-            if pretrained and isinstance(pretrained_cfg, dict):
+            self.normalize_input = bool(should_normalize)
+            if self.normalize_input and isinstance(pretrained_cfg, dict):
                 input_mean = tuple(pretrained_cfg.get("mean", (0.485, 0.456, 0.406)))
                 input_std = tuple(pretrained_cfg.get("std", (0.229, 0.224, 0.225)))
-                self.normalize_input = True
         self.register_buffer(
             "_input_mean", torch.tensor(input_mean).view(1, 3, 1, 1), persistent=False
         )

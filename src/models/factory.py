@@ -7,9 +7,15 @@ from typing import Any
 from src.models.base import BaseReader
 
 
-def build_reader(config: dict[str, Any]) -> BaseReader:
-    """Construit un lecteur supporté sans télécharger de poids par défaut."""
+def build_reader(config: dict[str, Any], *, checkpoint_loaded: bool = False) -> BaseReader:
+    """Build a reader, avoiding backbone downloads when a trained checkpoint will be loaded."""
     model_config = config.get("model", config)
+    if checkpoint_loaded and model_config.get("name") == "cnn_multihead":
+        model_config = dict(model_config)
+        model_config["normalize_input"] = model_config.get(
+            "normalize_input", bool(model_config.get("pretrained", False))
+        )
+        model_config["pretrained"] = False
     data_config = config.get("data", {})
     image_size = tuple(data_config.get("image_size", (64, 224)))
     name = model_config.get("name")
@@ -23,6 +29,7 @@ def build_reader(config: dict[str, Any]) -> BaseReader:
         return CNNMultiHeadReader(
             backbone=model_config.get("backbone", "resnet18"),
             pretrained=model_config.get("pretrained", False),
+            normalize_input=model_config.get("normalize_input"),
             image_size=image_size,
         )
     if name == "crnn_ctc":

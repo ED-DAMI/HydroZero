@@ -44,7 +44,7 @@ def exact_match_flags(refs: Sequence[str], preds: Sequence[Pred]) -> list[bool]:
     """Vecteur booléen par image (sert au bootstrap, à McNemar et aux tags)."""
     _check_inputs(refs, preds)
     # ref est valide, donc pred == ref implique que pred est valide aussi.
-    return [pred is not None and pred == ref for ref, pred in zip(refs, preds)]
+    return [pred is not None and pred == ref for ref, pred in zip(refs, preds, strict=True)]
 
 
 def exact_match(refs: Sequence[str], preds: Sequence[Pred]) -> float:
@@ -67,7 +67,7 @@ def per_position_accuracy(
     _check_inputs(refs, preds)
     correct: dict[int, list[int]] = {}
     count: dict[int, int] = {}
-    for ref, pred in zip(refs, preds):
+    for ref, pred in zip(refs, preds, strict=True):
         L = len(ref)
         correct.setdefault(L, [0] * L)
         count[L] = count.get(L, 0) + 1
@@ -83,10 +83,10 @@ def mean_position_accuracy(refs: Sequence[str], preds: Sequence[Pred]) -> float:
     """Chiffres corrects / total des chiffres de référence (micro-moyenne)."""
     _check_inputs(refs, preds)
     right = total = 0
-    for ref, pred in zip(refs, preds):
+    for ref, pred in zip(refs, preds, strict=True):
         total += len(ref)
         if pred is not None and len(pred) == len(ref) and is_valid_format(pred):
-            right += sum(a == b for a, b in zip(ref, pred))
+            right += sum(a == b for a, b in zip(ref, pred, strict=True))
     return right / total
 
 
@@ -124,7 +124,7 @@ def cer(refs: Sequence[str], preds: Sequence[Pred]) -> float:
     _check_inputs(refs, preds)
     total_dist = sum(
         levenshtein(ref, "" if pred is None else pred)
-        for ref, pred in zip(refs, preds)
+        for ref, pred in zip(refs, preds, strict=True)
     )
     total_len = sum(len(ref) for ref in refs)
     return total_dist / total_len
@@ -134,7 +134,7 @@ def cer(refs: Sequence[str], preds: Sequence[Pred]) -> float:
 # Format invalide et écart ±1
 
 def invalid_format_rate(preds: Sequence[Pred]) -> float:
-    """Part des sorties hors `[0-9]{5}` (None inclus) sur N."""
+    """Part des sorties hors format cinq ou six chiffres (None inclus) sur N."""
     if len(preds) == 0:
         raise ValueError("Liste vide : impossible de calculer une métrique.")
     return sum(not is_valid_format(p) for p in preds) / len(preds)
@@ -149,7 +149,7 @@ def off_by_one_rate(refs: Sequence[str], preds: Sequence[Pred]) -> float:
     """
     _check_inputs(refs, preds)
     count = 0
-    for ref, pred in zip(refs, preds):
+    for ref, pred in zip(refs, preds, strict=True):
         if (
             is_valid_format(pred)
             and len(pred) == len(ref)
@@ -186,7 +186,7 @@ def em_by_tag(
     result: dict[str, dict[str, float | int | None]] = {}
     for col in tag_cols:
         group: list[bool] = []
-        for value, ok in zip(tags[col].tolist(), flags):
+        for value, ok in zip(tags[col].tolist(), flags, strict=True):
             if value is None or (not isinstance(value, str) and pd.isna(value)):
                 continue
             text = str(value).strip()
@@ -200,7 +200,7 @@ def em_by_length(refs: Sequence[str], preds: Sequence[Pred]) -> dict[int, dict]:
     """EM et effectif par longueur de référence : {5: {"em", "n"}, 6: {...}}."""
     flags = exact_match_flags(refs, preds)
     groups: dict[int, list[bool]] = {}
-    for ref, ok in zip(refs, flags):
+    for ref, ok in zip(refs, flags, strict=True):
         groups.setdefault(len(ref), []).append(ok)
     return {L: {"em": sum(g) / len(g), "n": len(g)} for L, g in sorted(groups.items())}
 

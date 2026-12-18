@@ -48,7 +48,7 @@ class ClassicalReader(BaseReader):
             if image is None:
                 raise FileNotFoundError(f"Image illisible : {row.image_path}")
             cases = segment_digits(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-            for position, (case, digit) in enumerate(zip(cases, row.label)):
+            for position, (case, digit) in enumerate(zip(cases, row.label, strict=True)):
                 features[position].append(self._features(case))
                 targets[position].append(int(digit))
         factory = {
@@ -75,7 +75,7 @@ class ClassicalReader(BaseReader):
         cases = segment_digits(cv2.resize(array, (self.image_size[1], self.image_size[0])))
         digits: list[str] = []
         confidences: list[float] = []
-        for case, model in zip(cases, self.models):
+        for case, model in zip(cases, self.models, strict=True):
             probabilities = model.predict_proba([self._features(case)])[0]
             best_index = int(np.argmax(probabilities))
             digits.append(str(int(model.classes_[best_index])))

@@ -54,7 +54,7 @@ class CRNNCTCReader(nn.Module, BaseReader):
         scores, classes = probabilities.max(dim=-1)
         decoded: list[tuple[int, float]] = []
         previous = -1
-        for class_id, score in zip(classes.tolist(), scores.tolist()):
+        for class_id, score in zip(classes.tolist(), scores.tolist(), strict=True):
             if class_id != previous and class_id != 0:
                 decoded.append((class_id - 1, score))
             previous = class_id
