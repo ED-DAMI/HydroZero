@@ -14,14 +14,15 @@
 
 | Projet | Formation | Encadrant | Statut documentaire |
 |---|---|---|---|
-| Projet 12 — Apprentissage Automatique pour le traitement d'images | FST Mohammedia · IDSI3 · S5 · 2026–2027 | Pr. Adil CHAKHTOUNA | Plan de développement ; résultats à compléter |
+| Projet 12 — Apprentissage Automatique pour le traitement d'images | FST Mohammedia · IDSI3 · S5 · 2026–2027 | Pr. Adil CHAKHTOUNA | Prototype exécuté ; résultats et limites documentés ci-dessous |
 
-> **📌 Statut de ce document.** Ce README est la **référence de travail** du projet. Il décrit le système **à construire**. Aucune fonctionnalité n'y est déclarée terminée tant qu'elle n'est pas développée *et* testée (voir la [légende des statuts](#statuts)). Les résultats expérimentaux restent vides (`–`) jusqu'à exécution réelle du protocole.
+> **📌 Statut de ce document.** Les sections « état vérifié », installation, utilisation et résultats décrivent le code et les essais réellement exécutés. Les sections méthodologiques et roadmap contiennent aussi des objectifs futurs ; ils sont signalés comme tels et ne doivent pas être lus comme des fonctionnalités livrées.
 
 ---
 
 ## Sommaire
 
+- [État vérifié au 18 décembre 2026](#statuts)
 1. [Présentation et vision](#presentation)
 2. [Contexte métier et étude de cas](#contexte-metier)
 3. [Problématique et objectifs scientifiques](#objectifs-scientifiques)
@@ -56,7 +57,18 @@
 | 🟨 | **Développé** — code écrit, pas encore validé par des tests |
 | ✅ | **Testé** — développé, testé, résultat vérifié |
 
-*Aucun élément n'est ✅ à ce jour. Les statuts sont mis à jour dans les Pull Requests qui les font évoluer.*
+Les statuts ci-dessous reflètent les preuves consignées dans ce dépôt. Les extensions non testées restent ⬜.
+
+### État vérifié au 18 décembre 2026
+
+- **Lecteur retenu pour la démonstration :** ResNet18 avec cinq têtes de classification, entraîné sur des recadrages de cinq roues. Le modèle redimensionne l'entrée en `48×160` et préserve les zéros initiaux sous forme de chaîne.
+- **Validation locale :** 1 680 images ; exact match **79,88 %**, exactitude par chiffre **94,87 %**, CER **5,06 %**. Le meilleur checkpoint est l'époque 37 sur 40.
+- **Test officiel :** exact match **93,50 %**, exactitude par chiffre **98,58 %**, CER **1,38 %**, résultats obtenus sur Colab et consignés par l'équipe ; ils n'ont pas été recalculés dans la vérification locale décrite ici.
+- **Vérifications logicielles :** 149 tests passent localement (un avertissement de dépréciation Starlette) ; Ruff lint et format ont passé pour les changements API CNN de la PR #44. Le parcours local HTTP a prédit `00029` pour l'exemple de validation `train889.jpg` et a rejeté une image invalide.
+- **Artefact local (non versionné) :** `models/cnn_multihead_strong_aspect_40ep.pt`, SHA-256 `875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`.
+- **Limites :** l'image doit être recadrée sur les cinq roues ; le détecteur n'est pas disponible. Les scores de confiance sont non calibrés. L'API HTTP est destinée au développement local, sans authentification ni TLS.
+
+Le détail des métriques est dans [Résultats expérimentaux](#resultats), les commandes dans [Installation](#installation) et [Utilisation](#utilisation), et les preuves du parcours API dans [`docs/website-validation-log.md`](docs/website-validation-log.md).
 
 ---
 
@@ -94,17 +106,17 @@ L'index est **toujours une chaîne de 5 caractères** (fichiers, prédictions, i
 
 | Exigence de l'énoncé | Section | Livrable vérifiable | Statut |
 |---|---|---|---|
-| Lire l'image, proposer l'**index complet** | [§7](#pipeline) | `hydrozero predict` | ⬜ |
-| **Cinq chiffres**, bon ordre, **zéros initiaux** | [§1](#presentation), [§9](#confiance) | `tests/test_format.py` | ⬜ |
-| Base **Word-Wheel**, sous-ensemble 5 chiffres | [§5](#donnees) | `hydrozero data prepare` | ⬜ |
+| Lire une image recadrée et proposer l'**index complet** | [§7](#pipeline) | `src/inference/pipeline.py`, `src/inference/api.py` | ✅ |
+| **Cinq chiffres**, bon ordre, **zéros initiaux** | [§1](#presentation), [§9](#confiance) | `src/postprocessing/format.py`, `src/models/base.py` | ✅ |
+| Base **Word-Wheel**, sous-ensemble 5 chiffres et splits reproductibles | [§5](#donnees) | `src/data/splits.py` et commande de vérification | ✅ |
 | Images déjà recadrées ; repérage = prolongement | [§4](#perimetre) | Extension E3 (YOLO) | ⬜ |
-| **Mettre en œuvre et comparer** les méthodes | [§8](#modeles), [§10](#evaluation) | `hydrozero benchmark` | ⬜ |
-| **Justifier la solution retenue** par les essais | [§12](#resultats) | `docs/adr/0001-choix-modele.md` | ⬜ |
-| **Analyser les relevés**, décrire les situations de lecture | [§11](#analyse-erreurs) | `hydrozero error-analysis` | ⬜ |
-| **Démo côte à côte** image ↔ index proposé | [§13](#application) | `app/streamlit_app.py` | ⬜ |
+| **Mettre en œuvre et comparer** toutes les méthodes prévues | [§8](#modeles), [§10](#evaluation) | Baselines et comparaison complète en cours | 🟨 |
+| **Justifier la solution retenue** par les essais | [§12](#resultats) | `docs/cnn-multihead-strong.md` | 🟨 |
+| **Analyser les relevés** par difficulté | [§11](#analyse-erreurs) | `src/evaluation/error_analysis.py` | 🟨 |
+| **Démo côte à côte** image ↔ index proposé, confirmation/correction | [§13](#application) | `app/streamlit_app.py` | ✅ |
 | Rapport **30 pages (+2)** | [§20](#livrables) | `report/` | ⬜ |
 | **Présentation orale** + démonstration | [§20](#livrables) | `report/slides/` | ⬜ |
-| **Code documenté** + instructions de lancement | [§15](#installation), [§16](#utilisation) | docstrings, ce README | ⬜ |
+| **Code documenté** + instructions de lancement | [§15](#installation), [§16](#utilisation) | ce README et `docs/` | 🟨 |
 
 ---
 
@@ -308,62 +320,37 @@ Les augmentations **préservent le label** : pas de miroir horizontal ni de tran
 
 ## 6. Architecture du dépôt
 
-### Conventions figées (une seule fois, pour tout le projet)
+### Structure actuelle
 
-| Sujet | Décision |
-|---|---|
-| Paquet Python | `src/hydrozero/` (**un seul** chemin d'import : `hydrozero.…`) |
-| Version de Python | **3.11** (fixée dans `.python-version` et `pyproject.toml`) |
-| Gestionnaire | **uv** (`uv.lock` versionné) |
-| Point d'entrée | CLI `hydrozero` (sous-commandes, voir [§16](#utilisation)) |
-| Licence du code | **À choisir** — aucun badge ni mention de licence avant décision |
-| Statuts d'une lecture | `proposed` / `review_required` / `invalid` |
-
-### Structure cible
-
-Légende : **[MVP]** à construire en premier · **[ext]** ajouté seulement après le MVP. L'arborescence est une **cible**, pas une liste de fichiers existants.
+Le dépôt utilise les imports `src.…` et des commandes Python par module ; il
+n'expose pas de CLI installée nommée `hydrozero`.
 
 ```text
-hydrozero-ai/
-├── pyproject.toml · uv.lock · .python-version · Makefile · .gitignore · README.md
-├── .github/
-│   ├── CODEOWNERS · PULL_REQUEST_TEMPLATE.md
-│   └── workflows/ci.yml                 # lint + tests à chaque PR
-├── configs/                             # 1 YAML par expérience
-│   ├── data.yaml                        # [MVP]
-│   ├── hog_svm.yaml · ocr.yaml          # [MVP]
-│   ├── cnn_multihead.yaml · crnn_ctc.yaml   # [MVP]
-│   ├── confidence.yaml                  # [MVP→P1]
-│   └── vit_multihead.yaml · trocr_small.yaml · detector_yolo.yaml   # [ext]
-├── data/                                # raw/ processed/ splits/ tags.csv
-├── src/hydrozero/
-│   ├── data/            # dataset.py · splits.py · tags.py · augmentations.py
-│   ├── preprocessing/   # classical.py
-│   ├── models/          # base.py ★ · hog_svm.py · ocr_baseline.py · cnn_multihead.py · crnn_ctc.py
-│   │                    # [ext] vit_multihead.py · trocr.py
-│   ├── postprocessing/  # format.py · confidence.py · consistency.py
-│   ├── training/        # train.py
-│   ├── evaluation/      # metrics.py · evaluate.py · error_analysis.py · benchmark.py · robustness.py
-│   ├── inference/       # pipeline.py (MeterReadingPipeline)
-│   ├── detection/       # [ext] cropper.py · yolo_detector.py
-│   ├── utils/           # seed.py · io.py
-│   └── cli.py
-├── app/                 # streamlit_app.py · components.py
-├── tests/
-├── notebooks/           # 01_eda · 02_baselines · 03_deep_models · 04_error_analysis (exploration seulement)
-├── experiments/         # logs, CSV de résultats, matrices de confusion
-├── models/              # poids entraînés (NON versionnés) ≠ src/hydrozero/models/ (code)
-├── report/              # rapport (~30 p.), sections/, slides/
-├── docs/                # adr/ · data_card.md · model_card.md · taxonomy.md
-└── assets/              # captures de la démo (à créer)
+HydroZero/
+├── app/                 # interface Streamlit, API mobile et clients de prédiction
+├── configs/             # configurations YAML des lecteurs et évaluations
+├── data/                # dataset local et splits générés (non versionnés)
+├── docs/                # documentation d'expérience, interface et API
+├── mobile/              # client Flutter consommant le même contrat HTTP
+├── models/              # checkpoints ; certains anciens poids CRNN sont déjà suivis par Git
+├── notebooks/           # exploration et préparation des données
+├── src/
+│   ├── data/            # dataset, splits et augmentations
+│   ├── detection/       # détecteur facultatif et recadrage
+│   ├── evaluation/      # métriques, analyse d'erreurs et protocoles
+│   ├── inference/       # MeterReadingPipeline et API HTTP
+│   ├── models/          # lecteurs CNN, CRNN, ViT et TrOCR
+│   ├── postprocessing/  # format, confiance et cohérence des roues
+│   ├── preprocessing/   # transformations d'images
+│   └── training/        # entraînement et pertes
+└── tests/               # tests unitaires et d'intégration
 ```
 
-### Principes de conception
-
-- **Modularité** : détection (ext), prétraitement, lecture, post-traitement et décision sont des étages indépendants.
-- **Interface commune** : tous les modèles implémentent `BaseReader` ([§7](#pipeline)) ; évaluation et application ne changent pas quand on ajoute un modèle.
-- **Configuration YAML** : une expérience = un fichier = un commit.
-- **Pas d'architecture prématurée** : un dossier ou un fichier [ext] n'est créé que le jour où on en a besoin.
+Les données brutes et le checkpoint ResNet18 retenu sont locaux et ne sont pas
+commités. Le dépôt contient déjà deux anciens checkpoints CRNN et l’artefact
+expérimental `experiments/wheel_cnn.pt` ; ne pas ajouter de nouveaux poids
+entraînés. Le chemin et checksum du CNN retenu figurent dans
+[`docs/cnn-multihead-strong.md`](docs/cnn-multihead-strong.md).
 
 ---
 
@@ -373,71 +360,26 @@ hydrozero-ai/
 
 ```mermaid
 flowchart TD
-    A[Image du compteur] --> B{Photo entière ?}
-    B -->|Oui - extension E3| C[Localisation et recadrage]
-    B -->|Non - cas MVP| D[Prétraitement]
-    C --> D
-    D --> E[Modèle de lecture interchangeable M1..M4]
-    E --> F[Contrôle du format sur la sortie brute]
-    F --> G[Confiance calibrée + cohérence des roues]
-    G --> H{Statut}
-    H -->|proposed| I[Proposition à confirmer rapidement]
-    H -->|review_required| J[Vérification approfondie / nouvelle photo]
-    H -->|invalid| J
-    I --> K[Validation ou correction humaine]
-    J --> K
-    K --> L[Journal : sortie brute, proposition, décision, index final]
+    A[Photo recadrée des cinq roues] --> B[Décodage RGB et redimensionnement]
+    B --> C[CNN multi-têtes]
+    C --> D[Format 5 chiffres et cohérence des roues]
+    D --> E[Proposition + cinq scores bruts]
+    E --> F[Confirmation, correction ou rejet humain]
+    A -. "API multipart /predict" .-> G[Serveur HTTP local]
+    G --> B
 ```
 
-### Contrat d'interface commun
+`MeterReadingPipeline` accepte une image RGB, la redimensionne selon le YAML,
+exécute le lecteur, vérifie que la sortie contient cinq chiffres, applique la
+règle prudente de transition des roues et calcule la moyenne des cinq scores.
+Le champ `confidence` n'est **pas calibré** et ne représente pas la probabilité
+que toute la lecture soit correcte.
 
-Fusion des deux contrats : **sortie brute conservée**, **raisons explicites**, **scores optionnels**, **confiance brute distincte de la confiance calibrée**.
-
-```python
-# src/hydrozero/models/base.py — interface cible (gelée après la phase 2)
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import Literal
-import numpy as np
-
-
-@dataclass(frozen=True)
-class Reading:
-    raw_output: str                              # sortie brute du modèle, JAMAIS modifiée
-    text: str | None                             # index normalisé si format valide, sinon None
-    digit_probs: np.ndarray | None               # (5, 10) si disponible et fiable, sinon None
-    raw_confidence: float | None                 # score brut du modèle
-    calibrated_confidence: float | None          # après calibration (voir §9)
-    status: Literal["proposed", "review_required", "invalid"]
-    reasons: tuple[str, ...]                     # ex. ("format_invalide", "confiance_faible")
-    alternative_text: str | None                 # proposition issue de la règle de cohérence, séparée
-    model_name: str
-    model_version: str
-
-
-class BaseReader(ABC):
-    @abstractmethod
-    def predict(self, image: np.ndarray) -> Reading: ...
-
-    @abstractmethod
-    def load(self, path: str) -> None: ...
-```
-
-- `text` n'est renseigné que si `re.fullmatch(r"[0-9]{5}", raw_output)`. Une sortie `427`, `000427`, `00A27` ou vide donne `text=None` et `status="invalid"`.
-- Un modèle sans probabilités fiables (OCR externe, SVM non calibré) met `digit_probs=None` ; il est alors `review_required` ou évalué avec un adaptateur de calibration documenté.
-
-Exemple d'API cible (après implémentation et entraînement) :
-
-```python
-from hydrozero.inference.pipeline import MeterReadingPipeline
-
-pipe = MeterReadingPipeline.from_config(
-    "configs/cnn_multihead.yaml", weights="models/cnn_multihead.pt"
-)
-reading = pipe.read("exemple.png")
-print(reading.text, reading.calibrated_confidence, reading.status)
-# Exemple fictif : 00427 0.97 proposed
-```
+Pour ce CNN, l'entrée attendue est un recadrage des cinq roues (les images
+source font 60×200) ; le modèle utilise 48×160. Aucun détecteur de cadran
+entraîné n'est livré. L'API HTTP partage les routes `/health`, `/models` et
+`/predict` avec le client mobile ; son contrat et son lancement sont décrits
+dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
 
 ---
 
@@ -445,7 +387,7 @@ print(reading.text, reading.calibrated_confidence, reading.status)
 
 ## 8. Modèles et méthodologie
 
-### Quatre méthodes principales (P0)
+### Familles principales et variante CNN par roue (P0)
 
 Le choix final est **décidé par les essais**, sans favori présumé.
 
@@ -454,6 +396,7 @@ Le choix final est **décidé par les essais**, sans favori présumé.
 | **M1** | **Classique** | Segmentation en 5 cases (zones fixes ou profils de projection) → HOG (± LBP) → SVM / RF / kNN | Baseline interprétable ; fragile aux transitions et reflets |
 | **M2** | **OCR prêt à l'emploi** | Tesseract et/ou EasyOCR, liste blanche `0-9` | Plancher sans entraînement ; longueur de sortie non garantie |
 | **M3** | **CNN multi-têtes** | Image entière → backbone (ResNet18 par défaut ; MobileNetV3 / EfficientNet-B0 en variante) → **5 têtes softmax à 10 classes** | Sortie de longueur fixe ; probabilités par position natives |
+| **M3-W** | **CNN partagé par roue + orientation** | Un petit CNN partagé lit les cinq cases de 40×60 ; l’inférence compare les orientations droite et retournée de 180° | Variante expérimentale ; scores bruts non calibrés |
 | **M4** | **CRNN + CTC** | CNN + BiLSTM + perte CTC, décodage glouton / beam | Sans segmentation explicite ; risque sur chiffres répétés |
 
 *Pas de modèle « favori » avant résultats : les avantages attendus ci-dessus sont des hypothèses à confirmer ou infirmer.*
@@ -511,7 +454,10 @@ Pondérations **fixées avant les essais** (pas ajustées après coup), consign�
 
 ## 9. Confiance et validation humaine
 
-La confiance brute d'un modèle n'est pas une probabilité fiable de lire **l'index complet** correctement. La stratégie : un score au niveau du relevé, **calibré sur la validation**, avec **une méthode commune** appliquée à tous les modèles pour une comparaison équitable.
+Le CNN utilisé actuellement fournit cinq scores softmax bruts et leur moyenne ;
+ils ne sont pas calibrés et ne donnent pas une probabilité fiable de lire
+**l'index complet** correctement. La calibration commune décrite ci-dessous
+reste une étape future, à ajuster sur validation puis à geler avant le test.
 
 ### Scores bruts à étudier
 
@@ -555,6 +501,10 @@ Journal local : identifiant fictif ou pseudonymisé, date, référence de photo,
 <a id="evaluation"></a>
 
 ## 10. Protocole expérimental et métriques
+
+Ce protocole décrit la cible méthodologique. L'expérience CNN actuellement
+reproduite est un entraînement unique ; les intervalles multi-seed, calibration
+et comparaison complète restent à produire.
 
 ### Protocole
 
@@ -641,37 +591,44 @@ Le sujet demande d'**analyser les relevés** et de **décrire les différentes s
 
 ## 12. Résultats expérimentaux
 
-> **À compléter uniquement avec des mesures réelles**, après gel du protocole. Un tiret (`–`) signifie « non mesuré ». **Aucun résultat n'est revendiqué à ce stade.**
+Les résultats ci-dessous concernent le checkpoint ResNet18 aspect-preserving
+`cnn_multihead_strong_aspect_40ep`. Ils ne constituent pas encore un benchmark
+comparatif entre toutes les méthodes.
 
-### Comparaison sur le test officiel (moyenne ± écart-type sur 3 seeds ; IC 95 %)
+| Split | Exemples | Exact match | Exactitude par chiffre | CER | Source / précaution |
+|---|---:|---:|---:|---:|---|
+| Validation | 1 680 | **79,88 %** | **94,87 %** | **5,06 %** | Reproduit localement ; meilleur checkpoint sélectionné à l'époque 37/40 sur validation |
+| Test officiel | 2 000 | **93,50 %** | **98,58 %** | **1,38 %** | Résultat consigné depuis Colab ; pas recalculé lors de la validation locale décrite ici |
 
-| Modèle | EM | Acc. / chiffre | CER | Format invalide | Paramètres | Latence CPU méd. / p95 (ms) |
-|---|---|---|---|---|---|---|
-| M1 HOG + SVM | – | – | – | – | – | – |
-| M2 OCR prêt à l'emploi | – | – | – | – | – | – |
-| M3 CNN multi-têtes | – | – | – | – | – | – |
-| M4 CRNN + CTC | – | – | – | – | – | – |
-| *[ext]* E1 ViT · E2 TrOCR | – | – | – | – | – | – |
+Le checkpoint a été sélectionné selon l'exact match de validation, avec la
+perte de validation en départage. Les métriques du test officiel ont été
+rapportées après le gel de cette sélection et n'ont pas servi à choisir le
+checkpoint. Il s'agit d'un seul entraînement : aucun écart-type multi-seed ou
+intervalle de confiance n'est revendiqué.
 
-### Par condition de difficulté (EM et effectif)
+**Artefact :** `models/cnn_multihead_strong_aspect_40ep.pt` (local, non
+versionné). SHA-256 :
+`875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`.
+Voir [`docs/cnn-multihead-strong.md`](docs/cnn-multihead-strong.md) pour le
+protocole et les détails de reproduction.
 
-| Modèle | Aligné | Demi-chiffre | Reflet | Flou | Faible contraste | Occulté |
-|---|---|---|---|---|---|---|
-| … | – | – | – | – | – | – |
+Les résultats par difficulté, calibration et comparaison complète des
+modèles restent à établir. La lecture de l'exemple `train889.jpg` donnant
+`00029` est un test d'intégration, pas une métrique de performance.
 
-### Fiabilité (seuil figé sur validation)
+### Variante CNN partagée par roue (contribution intégrée de l’équipe)
 
-| Modèle | τ | Couverture | EM parmi propositions | Risque sélectif | Erreurs acceptées / N | ECE |
-|---|---:|---:|---:|---:|---:|---:|
-| Modèle retenu | – | – | – | – | – | – |
-
-### Figures attendues (`report/figures/`)
-
-Comparaison des méthodes avec IC · courbes d'apprentissage · matrices de confusion par position · EM par tag · EM vs sévérité de dégradation · risque-couverture et diagramme de fiabilité · ablations · galerie d'erreurs.
-
-### Solution retenue
-
-*À rédiger après les expériences* : modèle retenu, justification par la matrice de décision ([§8](#modeles)), compromis couverture / risque assumés (ADR-0001). **Ne pas conclure avant la réalisation des expériences.**
+`WheelCNNReader` segmente l’image recadrée en cinq cases, applique le même petit
+CNN à chaque case et compare les lectures dans les orientations droite et
+retournée. Les artefacts d’expérience consignent un exact match de validation
+de **93,10 %** (meilleur des quatre rounds) et un exact match de test officiel
+de **98,70 %** sur 2 000 images, dont 1 568 index vus et 432 index inédits.
+Ces chiffres proviennent de `experiments/wheel_cnn.json` et
+`experiments/wheel_cnn_test.json` ; ils n’ont pas été recalculés lors de la
+vérification locale de cette branche et ne constituent pas une comparaison
+contrôlée avec le ResNet18 ci-dessus. Le fichier `experiments/wheel_cnn.pt` est
+un checkpoint suivi par Git. L’interface de démonstration et l’API continuent
+de servir uniquement le ResNet18 vérifié.
 
 ---
 
@@ -683,47 +640,34 @@ Comparaison des méthodes avec IC · courbes d'apprentissage · matrices de conf
 uv run streamlit run app/streamlit_app.py
 ```
 
-### Fonctionnalités prévues
+### Fonctionnalités disponibles et limites
 
 | Fonction | Priorité | Statut |
 |---|---|---|
-| Téléversement d'image ou choix d'un exemple du jeu de test | P0 | ⬜ |
-| **Affichage côte à côte** : image soumise ↔ **index proposé** (5 cases, zéros visibles) | P0 | ⬜ |
-| Badge de statut (`proposed` / `review_required` / `invalid`) et confiance | P0 | ⬜ |
-| Confirmation ou **correction** de l'index, sans écraser la prédiction initiale | P0 | ⬜ |
-| Sélecteur de modèle (M1–M4 avec poids disponibles) pour comparer sur la même image | P0 | ⬜ |
-| Mode lot (dossier) avec export CSV | P1 | ⬜ |
-| Journal des décisions | P1 | ⬜ |
-| Cartes d'attention / Grad-CAM (exploratoire) | P1 | ⬜ |
-| Boîte de localisation sur photo entière | P2 (E3) | ⬜ |
+| Téléverser une photo ou choisir un exemple local | P0 | ✅ |
+| Afficher photo et lecture à cinq chiffres, zéros compris | P0 | ✅ |
+| Confirmer, corriger ou rejeter une proposition ; journal de session | P0 | ✅ |
+| Lire via le pipeline Python local ou l'API HTTP partagée | P0 | ✅ |
+| Comparer plusieurs modèles entraînés depuis l'interface | P1 | 🟨 Les modèles sans poids affichent leur indisponibilité |
+| Mode lot avec export CSV | P1 | ⬜ |
+| Cartes d'attention ViT | P1 | 🟨 Dépend d'un checkpoint ViT disponible |
+| Localiser automatiquement le cadran d'une photo entière | P2 (E3) | ⬜ |
 
-L'application charge une image recadrée **sans dépendre de YOLO**. Si les poids sont absents, elle affiche un **message explicite** plutôt qu'une prédiction simulée présentée comme réelle.
+Le lecteur CNN présenté ici doit recevoir une image **déjà recadrée sur les
+cinq roues**. Si un checkpoint manque, l'application indique que le modèle est
+indisponible. L'aperçu fictif intégré à l'interface est étiqueté comme tel et
+ne produit aucune mesure de performance.
 
-### Écran cible (maquette textuelle, données fictives)
+### Parcours de démonstration
 
-```text
-HYDROZERO | Field Operations
-Compteur : DEMO-001                     Modèle : CNN multi-têtes
-+---------------------------+    +------------------------------+
-|                           |    | INDEX PROPOSÉ                |
-|    PHOTO DU COMPTEUR      |    |     0   0   4   2   7        |
-|                           |    | Confiance : (exemple fictif) |
-+---------------------------+    | Statut : proposed            |
-                                 +------------------------------+
-[ Confirmer ]  [ Corriger l'index ]  [ Nouvelle photo ]
-```
+1. Démarrer l'API locale, puis lancer Streamlit avec `HYDROZERO_API_URL` défini.
+2. Choisir une image recadrée des cinq roues et lancer la lecture.
+3. Contrôler les cinq chiffres proposés et confirmer, corriger ou rejeter.
+4. Expliquer que les scores sont bruts et que les photos entières ne sont pas
+   localisées automatiquement.
 
-*À remplacer par une capture réelle après développement.*
-
-### Scénario de démonstration orale (≈ 5 min)
-
-1. **Lecture nette** avec zéros initiaux → les cinq chiffres restitués.
-2. **Lecture difficile** (demi-chiffre, flou ou reflet) → `review_required`, case douteuse surlignée.
-3. **Même image lue par deux modèles** → comparaison visible.
-4. **Correction humaine** d'un index ; journal si implémenté.
-5. **Résultats réels** du benchmark, choix argumenté, limites.
-
-*Prévoir une vidéo de secours et un test hors ligne.*
+Le contrat HTTP et le parcours de secours local sont décrits dans
+[`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
 
 ---
 
@@ -761,31 +705,39 @@ Avec un historique **simulé (signalé comme tel)** ou autorisé : alerte si ind
 
 ## 15. Installation
 
-> Les commandes des sections Installation et Utilisation sont le **contrat de lancement** à implémenter et vérifier. Aucune n'a été exécutée à ce jour. Statut : ⬜.
+**Prérequis :** Python 3.11 recommandé (le projet requiert Python ≥3.10), Git et [uv](https://docs.astral.sh/uv/). Un GPU CUDA est recommandé pour entraîner rapidement ; l'inférence CPU a été vérifiée.
 
-**Prérequis :** Python **3.11**, [uv](https://docs.astral.sh/uv/), Git. GPU CUDA recommandé pour l'entraînement ; l'inférence fonctionne sur CPU. Tesseract installé sur la machine si M2 l'utilise.
+Depuis un clone propre :
 
-```bash
-git clone <URL_DU_DEPOT>
-cd hydrozero-ai
-
-uv sync                      # environnement par défaut
-uv sync --all-groups         # + outils de développement et groupes optionnels
-pre-commit install           # hooks de qualité (obligatoire pour contribuer)
-```
-
-Groupes optionnels déclarés dans `pyproject.toml` : `detection` (YOLO, E3), `lora` (E1).
-
-La build de PyTorch (CPU ou CUDA) dépend de la plateforme : adapter la section d'index commentée de `pyproject.toml`, puis relancer `uv sync`.
-
-Vérification :
-
-```bash
+```powershell
+git clone https://github.com/ED-DAMI/HydroZero.git
+cd HydroZero
+uv sync --group dev
 uv run python --version
-uv run python -c "import torch; print(torch.cuda.is_available())"
 ```
 
-Remplacer `<URL_DU_DEPOT>` par l'URL réelle. Sous Windows, utiliser les commandes directes si `make` n'est pas installé ; les commandes multiligne ci-dessous utilisent la syntaxe Bash (PowerShell : une seule ligne ou accent grave).
+Pour utiliser un environnement existant, vérifiez d'abord son interpréteur Python ; créez un environnement séparé si `.venv` utilise une autre version. Les données brutes et le checkpoint CNN 40 époques ne sont pas inclus dans Git.
+Le dépôt contient deux anciens checkpoints CRNN et l’artefact expérimental
+`experiments/wheel_cnn.pt` ; ne pas ajouter de nouveaux poids.
+
+### Installation des données
+
+Télécharger le [Word-Wheel Water Meter Dataset](https://doi.org/10.5061/dryad.7d7wm3860), décompresser l'archive dans `data/raw/`, puis appliquer l'archive de correction des étiquettes 5 chiffres. Le générateur attend notamment :
+
+```text
+data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/train/5-digit_train_img/
+data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/train/5-digit_train_rec_label_CSV.csv
+data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/test/5-digit_test_img/
+data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/test/5-digit_test_rec_label_CSV.csv
+data/raw/revised_recognition_5-digit_train_label/5-digit_train_rec_label_CSV.csv
+```
+
+Créer les splits train/validation à partir du train officiel ; le test officiel reste inchangé :
+
+```powershell
+uv run python -m src.data.splits --raw data/raw --out data/splits --seed 42
+uv run python -m src.data.splits --out data/splits --verify
+```
 
 ---
 
@@ -793,142 +745,88 @@ Remplacer `<URL_DU_DEPOT>` par l'URL réelle. Sous Windows, utiliser les command
 
 ## 16. Utilisation
 
-Toutes les commandes passent par la CLI `hydrozero` (`src/hydrozero/cli.py`). Le `Makefile` ne fournit que des raccourcis ; **les commandes directes font référence**.
+Les commandes sont lancées depuis la racine du dépôt avec `python -m`; il n'y a pas de CLI installée nommée `hydrozero`.
 
-| Commande | Module appelé | Rôle |
-|---|---|---|
-| `hydrozero data verify` | `data/splits.py` | Contrôle le dataset réel, écrit `docs/data_card.md` |
-| `hydrozero data prepare` | `data/splits.py` | Génère train / val / test et manifeste (seed fixée) |
-| `hydrozero data tags` | `data/tags.py` | Importe / calcule `tags.csv` |
-| `hydrozero train` | `training/train.py` | Entraîne depuis un YAML |
-| `hydrozero evaluate` | `evaluation/evaluate.py` | Évalue sur `val` ou `test` |
-| `hydrozero error-analysis` | `evaluation/error_analysis.py` | Résultats par tag, confusions |
-| `hydrozero benchmark` | `evaluation/benchmark.py` | Coût, latence, comparaison |
-| `hydrozero robustness` | `evaluation/robustness.py` | EM vs sévérité de dégradation |
-| `hydrozero predict` | `inference/pipeline.py` | Lecture d'une image ou d'un dossier |
+### Entraîner le CNN
 
-### Préparation des données
-
-```bash
-# 1. Placer le dataset dans data/raw/ (voir §5, vérifier la licence)
-uv run hydrozero data verify  --raw data/raw
-uv run hydrozero data prepare --raw data/raw --out data/splits --seed 42
-uv run hydrozero data tags    --raw data/raw --splits data/splits --out data/tags.csv
+```powershell
+uv run python -m src.training.train --config configs/cnn_multihead_strong_aspect_40ep.yaml
 ```
 
-### Entraînement
+Le YAML décrit ResNet18, l'entrée 48×160 et 40 époques maximum. Le meilleur checkpoint est sélectionné sur l'exact match de validation. L'entraînement écrit le poids sous `models/`; ces poids restent locaux et ne doivent pas être committés.
 
-```bash
-uv run hydrozero train --config configs/hog_svm.yaml
-uv run hydrozero train --config configs/cnn_multihead.yaml
-uv run hydrozero train --config configs/crnn_ctc.yaml
-# M2 (OCR) : pas d'entraînement, évalué directement via configs/ocr.yaml
-# Extensions, si ouvertes :
-uv run hydrozero train --config configs/vit_multihead.yaml
-uv run --group detection hydrozero train --config configs/detector_yolo.yaml
+### Évaluer
+
+Évaluer d'abord sur validation :
+
+```powershell
+uv run python -m src.evaluation.evaluate --config configs/cnn_multihead_strong_aspect_40ep.yaml --weights models/cnn_multihead_strong_aspect_40ep.pt --split val
 ```
 
-Exemple de configuration (valeurs initiales, à ajuster **sur validation**) :
+N'utiliser `--split test` qu'après avoir gelé la configuration et le checkpoint final. Le score du test officiel inscrit dans ce README vient d'une exécution Colab antérieure.
 
-```yaml
-# configs/cnn_multihead.yaml
-seed: 42
-data:
-  train: data/splits/train.csv
-  val: data/splits/val.csv
-  test: data/splits/test.csv
-  tags: data/tags.csv
-  image_size: [64, 224]
-model:
-  name: cnn_multihead
-  backbone: resnet18
-  pretrained: true
-  n_digits: 5
-  n_classes: 10
-train:
-  epochs: 50
-  batch_size: 64
-  lr: 3.0e-4
-  weight_decay: 0.05
-  scheduler: cosine
-augmentations:
-  blur: true
-  glare: true
-  contrast: true
-  perspective: true
-  jpeg_noise: true
+### Inférence sur une image
+
+```powershell
+uv run python -m src.inference.pipeline --config configs/cnn_multihead_strong_aspect_40ep.yaml --weights models/cnn_multihead_strong_aspect_40ep.pt --image chemin/vers/recadrage.jpg
 ```
 
-### Évaluation
+L'image doit cadrer les cinq roues. L'index est rendu sous forme d'une chaîne de cinq chiffres ; ne pas le convertir en entier.
 
-```bash
-# Sélection et réglages : validation
-uv run hydrozero evaluate --config configs/cnn_multihead.yaml \
-       --weights models/cnn_multihead.pt --split val
+### Lancer l'API et l'interface
 
-# Évaluation finale : UNIQUEMENT après gel de la configuration, du seuil et de la calibration
-uv run hydrozero evaluate --config configs/cnn_multihead.yaml \
-       --weights models/cnn_multihead.pt --split test
+Terminal 1 — démarrer le serveur HTTP local :
 
-uv run hydrozero error-analysis --config configs/cnn_multihead.yaml \
-       --weights models/cnn_multihead.pt
-uv run hydrozero benchmark --config configs/cnn_multihead.yaml
-uv run hydrozero robustness --config configs/cnn_multihead.yaml \
-       --weights models/cnn_multihead.pt
+```powershell
+uv run python -m src.inference.api --host 127.0.0.1 --port 8000
 ```
 
-### Inférence
+Terminal 2 — relier Streamlit à l'API puis lancer l'interface :
 
-```bash
-uv run hydrozero predict --config configs/cnn_multihead.yaml \
-       --weights models/cnn_multihead.pt --image chemin/vers/image.png
+```powershell
+$env:HYDROZERO_API_URL = "http://127.0.0.1:8000"
+uv run streamlit run app/streamlit_app.py
 ```
 
-Sortie cible (exemple fictif) :
+L'API fournit `GET /health`, `GET /models` et `POST /predict` (multipart `file` + `model`). Sans `HYDROZERO_API_URL`, Streamlit utilise le pipeline Python local. L'aperçu fictif est réservé à la démonstration de l'interface et ne représente pas un résultat du modèle.
 
-```text
-image.png -> 00427   confiance=0.97   statut=proposed
+### Qualité
+
+```powershell
+uv run --no-sync python -m pytest -q
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
 ```
 
-### Raccourcis Makefile (si disponible)
-
-```bash
-make data | make train CONFIG=configs/cnn_multihead.yaml | make eval CONFIG=... | make app | make test
-```
+`--no-sync` utilise l'environnement déjà installé sans le modifier. Sur une nouvelle installation, exécuter d'abord `uv sync --group dev`.
 
 ---
-
 <a id="tests"></a>
 
 ## 17. Tests et reproductibilité
 
 ### Reproductibilité
 
-- Seeds fixées (`random`, `numpy`, `torch`) via le champ `seed` de chaque configuration ; limites de déterminisme CPU/GPU documentées.
-- Splits figés dans `data/splits/` avec manifeste ; contrôle d'intégrité.
-- **Une expérience = un YAML + un commit** ; sorties nommées `AAAAMMJJ_modèle_tag` dans `experiments/`.
-- Versions verrouillées par `uv.lock` ; versions des modèles pré-entraînés et paramètres d'augmentation documentés.
-- **Versionner** : configs, petits manifestes autorisés, résultats synthétiques. **Ne pas versionner** : données brutes, secrets, poids (stockés séparément avec version et checksum).
+- La seed est déclarée dans chaque YAML ; les splits sont générés de façon reproductible et contrôlés avec `manifest.json`.
+- Les dépendances Python sont décrites par `pyproject.toml` et verrouillées dans `uv.lock`.
+- Les données brutes et le checkpoint CNN sélectionné ne sont pas versionnés. Le checkpoint est identifié par SHA-256 plus haut ; les anciens fichiers CRNN suivis par Git sont hérités du dépôt.
 
 ### Tests automatiques
 
 ```bash
-uv run pytest tests/ -v
+uv run --no-sync python -m pytest -q
 ```
 
-| Catégorie | Vérifie |
-|---|---|
-| **Format** | `"00427"` reste `"00427"` de bout en bout (lecture CSV, écriture CSV, JSON, sortie) ; `re.fullmatch(r"[0-9]{5}", text)` rejette `427`, `000427`, `00A27`, vide |
-| **Contrat** | Chaque modèle respecte `BaseReader` et renvoie un `Reading` valide |
-| **Métriques** | EM, CER, accuracy par position sur cas calculés à la main ; couverture nulle ; risque sélectif indéfini |
-| **Splits** | Pas de recouvrement train/validation ; test officiel intact ; identique au manifeste |
-| **CTC** | Chiffres répétés (`00000`), longueurs invalides |
-| **Cohérence** | Règle de retenue : cas `9→0` ; la prédiction originale est conservée, l'alternative est séparée |
-| **Décision** | Seuils → statuts attendus |
-| **Correction humaine** | Conserve sortie brute et statut initial |
-| **Intégration** | Image autorisée → prédiction → interface / validation |
+La dernière exécution locale après synchronisation de `develop` a passé
+**149 tests** (un avertissement Starlette concernant un alias AnyIO déprécié).
+Les tests couvrent notamment le format cinq chiffres, lecteurs et chargement de
+checkpoint, métriques et
+statistiques, cohérence des roues, splits officiels, clients de prédiction,
+pipeline/API et évaluation.
 
-Un test n'est ✅ qu'après **exécution et vérification** de son résultat. La CI (`.github/workflows/ci.yml`) lance lint + tests à chaque Pull Request.
+Les fichiers de tests sont dans `tests/`. Le dépôt ne contient pas actuellement
+de workflow GitHub Actions ; exécuter localement les tests et les contrôles Ruff
+avant de proposer une Pull Request.
 
 ---
 
@@ -961,68 +859,34 @@ Un test n'est ✅ qu'après **exécution et vérification** de son résultat. La
 
 <a id="roadmap"></a>
 
-## 19. Roadmap et organisation du binôme
+## 19. Roadmap et organisation de l'équipe
 
-### Planning par jalons (cadre indicatif de 10 semaines dont 2 de marge)
+Ce résumé suit le planning de quatre semaines du Gantt du projet. Le détail et les échéances à jour restent suivis dans le Gantt et les GitHub Issues.
 
-À ajuster à la date de rendu réelle. Chaque jalon livre un **résultat vérifiable** avant de passer au suivant.
-
-| Jalon | Semaines | Travail | Critère de fin |
-|---|---|---|---|
-| **M0 — Setup** | S1 | Dépôt, uv, CI, conventions, `base.py`, `data verify` | Installation reproductible, test de format vert |
-| **M1 — Données** | S1–S2 | EDA, splits, manifeste, tags, `data_card.md` | Dataset contrôlé, validation séparée |
-| **M2 — MVP bout en bout** | S2–S3 | M1 (HOG-SVM) + pipeline + Streamlit côte à côte | **Démo MVP fonctionnelle**, interface gelée |
-| **M3 — Baselines** | S3–S4 | M2 (OCR) + premières mesures sur validation | Deux baselines comparées |
-| **M4 — Deep learning** | S4–S6 | M3 (CNN multi-têtes), M4 (CRNN-CTC) | Quatre familles comparables |
-| **M5 — Fiabilité** | S6–S7 | Calibration, seuil, statuts, règle de cohérence, robustesse | Seuil et méthode **gelés** |
-| **M6 — Évaluation finale** | S7–S8 | Test officiel, benchmark CPU, analyse d'erreurs, ADR-0001 | Tableaux réels, choix argumenté |
-| **Marge** | S9 | Rattrapage, tests, nettoyage ; **extensions P2 seulement si tout est à jour** | Aucun jalon en retard |
-| **M7 — Rendu** | S10 | Rapport, soutenance, répétition, tag `v1.0` | Livrables complets |
-
-### Plan B (si le temps manque)
-
-Conserver **M1, M2, M3, MVP Streamlit, statuts, rapport**. Reléguer en premier : M4, robustesse, règle de cohérence, extensions P2.
-
-### Répartition proposée (à valider ensemble)
-
-| Domaine | Pilote | Relecture |
-|---|---|---|
-| Données, EDA, tags, M1 (classique), M2 (OCR) | Membre A | Membre B |
-| M3 (CNN), M4 (CRNN), entraînement | Membre B | Membre A |
-| Métriques, calibration, analyse d'erreurs, robustesse | Membre A | Membre B |
-| Pipeline, Streamlit, CLI, tests d'intégration | Membre B | Membre A |
-| Rapport, benchmark final, soutenance | Les deux | Les deux |
-
-Chaque membre doit comprendre **l'ensemble** de la démarche et pouvoir expliquer chaque modèle à l'oral.
-
-### Conventions d'équipe (éviter les conflits)
-
-**Propriété par module** (`.github/CODEOWNERS`) : un pilote écrit, l'autre relit. Pour modifier un fichier de l'autre : issue + PR.
-
-**Gel des contrats** : `models/base.py`, `configs/data.yaml`, `data/splits/` et le format de `tags.csv` **ne changent plus après M2**, sauf accord explicite des deux membres via un ADR.
-
-**Git**
-- `main` protégée : pas de push direct ; merge par Pull Request validée par l'autre membre.
-- Branches courtes : `feat/<module>-<sujet>`, `fix/…`, `exp/<modèle>-<idée>`, `docs/…`.
-- Rebase sur `main` avant la PR ; *squash merge* ; PR petites (idéalement < 400 lignes), une idée par PR.
-- Commits conventionnels : `feat(models): …`, `fix(data): préserve les zéros initiaux`, `exp(cnn): label smoothing 0.1`, `docs(readme): …`.
-
-**Règles anti-conflit**
-
-| Règle | Raison |
+| Semaine | Travaux prévus dans le Gantt |
 |---|---|
-| Aucune logique dans les notebooks (`nbstripout` en hook) | Conflits illisibles |
-| Hyperparamètres dans `configs/`, pas dans le code | Un essai ne modifie pas le code |
-| Données brutes et poids jamais commités | Poids du dépôt, licences |
-| Rapport en sections séparées (`report/sections/`) | Pas de conflit sur un fichier unique |
-| Statut ⬜ → 🟨 → ✅ mis à jour **dans la PR** qui le justifie | README toujours honnête |
+| 1 | Mise en place, EDA, splits et labels, protocole de métriques, HOG-SVM et conception UX/UI |
+| 2 | Tags et prétraitement, CNN/CRNN/ViT, interface web et tests de reproductibilité |
+| 3 | API d'inférence, calibration, analyse des erreurs et README |
+| 4 | Intégration web, évaluation test, benchmark CPU, présentation, répétition et rendu |
 
-**Definition of Done d'une PR** : code documenté et typé · tests ajoutés, CI verte · config versionnée · résultat consigné dans `experiments/` · décision notable → ADR · relue par l'autre membre.
+### Responsabilités
 
-**Rituels** : point de 15 min deux fois par semaine (avancement, blocages, décisions) · suivi par Issues + tableau Kanban (À faire / En cours / En revue / Fait) · registre `docs/adr/` (0001 choix du modèle, 0002 calibration et seuil, 0003 stratégie de découpage).
+| Membre | Domaines suivis selon le Gantt et les issues |
+|---|---|
+| **Israe Yaaya** | CNN multi-têtes, UX/UI, front-end, intégration API avec Mohamed, documentation, slides et démo |
+| **Asmae** | EDA, données/splits, tags, prétraitement/augmentations, baseline HOG-SVM, tests et front-end partagé |
+| **Mohamed Eddami** | Setup, contrôles de labels, CRNN-CTC, API partagée, calibration et benchmark CPU |
+| **Walid Kajdal** | Métriques, tags/prétraitement partagés, ViT, analyse des erreurs et évaluation finale |
+
+### Travail collaboratif
+
+- Les contributions passent par une branche personnelle et une Pull Request vers `develop`; `main` reste propre jusqu'à la validation de l'équipe.
+- Exécuter les tests et Ruff avant la Pull Request ; documenter les résultats et limites associés à chaque changement.
+- Ne pas ajouter de données brutes ni de nouveaux checkpoints au dépôt. Conserver leur provenance et, pour les artefacts utilisés, leur checksum.
+- Les tâches terminées et en cours sont suivies dans les issues GitHub ; ne pas considérer ce tableau récapitulatif comme un état temps réel.
 
 ---
-
 <a id="livrables"></a>
 
 ## 20. Livrables et checklist finale
@@ -1094,8 +958,10 @@ Chaque membre doit comprendre **l'ensemble** de la démarche et pouvoir explique
 
 | Auteur | Rôle |
 |---|---|
-| *Membre A* — à compléter avec le nom exact | Voir [§19](#roadmap) |
-| *Membre B* — à compléter avec le nom exact | Voir [§19](#roadmap) |
+| Israe Yaaya (`@Uranus-rae`) | CNN, UX/UI, site web, documentation et démo |
+| Asmae (`@Asmae106`) | Données, EDA, baseline classique et tests |
+| Mohamed Eddami (`@ED-DAMI`) | Développement technique, CRNN et API partagée |
+| Walid Kajdal (`@walidKajdal`) | Recherche, métriques et évaluation |
 
 **Licence du code HydroZero :** à choisir et documenter avant publication ; aucune licence n'est présumée. Le dataset reste soumis à **sa propre licence**.
 
