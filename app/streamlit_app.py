@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -25,11 +26,11 @@ from app.components import (
     section,
     sidebar_brand,
 )
-from app.prediction_clients import LocalPredictionClient, MockPredictionClient
+from app.prediction_clients import HTTPPredictionClient, LocalPredictionClient, MockPredictionClient
 from src.models.base import BaseReader, Reading
 
 MODEL_NAMES = {
-    "CNN multi-têtes": "cnn_multihead_strong",
+    "CNN multi-têtes": "cnn_multihead_strong_aspect_40ep",
     "CRNN + CTC": "crnn_ctc",
     "ViT multi-têtes": "vit_multihead",
     "ViT + requêtes": "vit_queries",
@@ -65,7 +66,7 @@ def _reader_for(name: str) -> tuple[BaseReader | None, str]:
     from src.models.factory import build_reader
 
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    reader = build_reader(config)
+    reader = build_reader(config, checkpoint_loaded=True)
     reader.load(weights)
     return reader, ""
 
@@ -239,6 +240,16 @@ def _render_history() -> None:
 
 def main() -> None:
     """Construit l'interface de lecture et de vérification des compteurs."""
+    api_url = os.environ.get("HYDROZERO_API_URL", "").strip()
+    model_options = (
+        [
+            label
+            for label, model_id in MODEL_NAMES.items()
+            if model_id == "cnn_multihead_strong_aspect_40ep"
+        ]
+        if api_url
+        else list(MODEL_NAMES)
+    )
     st.set_page_config(
         page_title="HydroZero · Lecture de compteur",
         page_icon="💧",
@@ -248,11 +259,15 @@ def main() -> None:
     apply_styles()
     sidebar_brand()
     with st.sidebar:
-        model_label = st.selectbox("Modèle", list(MODEL_NAMES))
+        model_label = st.selectbox("Modèle", model_options)
+        if api_url:
+            st.caption("Inférence via l'API HydroZero partagée.")
         threshold = st.slider(
             "Seuil expérimental de revue", min_value=0.0, max_value=1.0, value=0.6, step=0.05
         )
-        show_attention = st.checkbox("Afficher les cartes d'attention ViT")
+        show_attention = (
+            st.checkbox("Afficher les cartes d'attention ViT") if not api_url else False
+        )
         preview_mode = st.checkbox("Aperçu d'interface · résultat fictif", key="hz-preview-mode")
         st.caption("Aperçu visuel uniquement; aucune performance modèle n'est mesurée.")
 
@@ -266,7 +281,12 @@ def main() -> None:
             uploaded = st.file_uploader(
                 "Téléverser une photo de compteur",
                 type=["jpg", "jpeg", "png", "bmp"],
-                help="Formats acceptés : JPG, JPEG, PNG et BMP.",
+                max_upload_size=20,
+                help=(
+                    "Formats acceptés : JPG, JPEG, PNG et BMP. Recadrez l'image sur les "
+                    "cinq roues avant l'envoi ; maximum 20 Mo. La détection de l'afficheur "
+                    "n'est pas intégrée."
+                ),
                 key=f"hz-upload-{input_version}",
             )
         with example_column:
@@ -278,9 +298,15 @@ def main() -> None:
                 key=f"hz-example-{input_version}",
             )
         hint(
-            "Aucun exemple local n'est disponible; vous pouvez téléverser votre propre image."
+            (
+                "Aucun exemple local n'est disponible; téléversez une image déjà recadrée "
+                "sur les cinq roues."
+            )
             if not examples
-            else "Choisissez une photo du split de test ou téléversez votre propre image."
+            else (
+                "Les exemples sont des recadrages du split de test ; recadrez votre photo "
+                "sur les cinq roues."
+            )
         )
 
     image: Any | None = None
@@ -363,17 +389,22 @@ def main() -> None:
         else:
             with st.spinner("Analyse de l'image…"):
                 try:
-                    reader, notice = _reader_for(model_label)
-                    if reader is None:
-                        new_job.update(status="unavailable", message=notice)
+                    if api_url:
+                        new_job["reading"] = HTTPPredictionClient(
+                            api_url, MODEL_NAMES[model_label]
+                        ).predict(image)
                     else:
-                        new_job["reading"] = LocalPredictionClient(reader).predict(image)
-                        if show_attention and hasattr(reader, "attention_maps"):
-                            attention = reader.attention_maps
-                            if attention is not None:
-                                new_job["attention_image"] = (
-                                    attention[0].mean(dim=0).detach().cpu().numpy()
-                                )
+                        reader, notice = _reader_for(model_label)
+                        if reader is None:
+                            new_job.update(status="unavailable", message=notice)
+                        else:
+                            new_job["reading"] = LocalPredictionClient(reader).predict(image)
+                            if show_attention and hasattr(reader, "attention_maps"):
+                                attention = reader.attention_maps
+                                if attention is not None:
+                                    new_job["attention_image"] = (
+                                        attention[0].mean(dim=0).detach().cpu().numpy()
+                                    )
                 except Exception as error:  # Surface a safe recovery path; details stay collapsed.
                     new_job.update(
                         status="error",
