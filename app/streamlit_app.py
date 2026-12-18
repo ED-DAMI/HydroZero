@@ -226,6 +226,7 @@ def _render_decision_panel(job: dict[str, Any]) -> None:
 
 def _render_history() -> None:
     """Affiche le journal temporaire de la session."""
+    st.markdown('<span id="session-history"></span>', unsafe_allow_html=True)
     section(3, "Historique de la session")
     history = st.session_state.get("hz_history", [])
     if not history:
@@ -240,6 +241,12 @@ def _render_history() -> None:
 
 def main() -> None:
     """Construit l'interface de lecture et de vérification des compteurs."""
+    from app.ui.coming_soon import render_coming_soon
+    from app.ui.i18n import text
+    from app.ui.navigation import PLANNED_PAGES, render_navigation
+    from app.ui.overview import render_overview
+    from app.ui.theme import apply_clear_water_styles
+
     api_url = os.environ.get("HYDROZERO_API_URL", "").strip()
     model_options = (
         [
@@ -251,12 +258,36 @@ def main() -> None:
         else list(MODEL_NAMES)
     )
     st.set_page_config(
-        page_title="HydroZero · Lecture de compteur",
+        page_title="HydroZero · Every drop. Every digit.",
         page_icon="💧",
         layout="wide",
         initial_sidebar_state="expanded",
     )
     apply_styles()
+    page = str(st.query_params.get("page", "overview"))
+    lang = str(st.query_params.get("lang", "en"))
+    if lang not in {"en", "fr"}:
+        lang = "en"
+    known_pages = {"overview", "scan", "history", *PLANNED_PAGES}
+    if page not in known_pages:
+        page = "overview"
+    apply_clear_water_styles(hide_sidebar=page != "scan")
+    render_navigation(lang, active=page)
+    if page == "overview":
+        render_overview(lang)
+        return
+    if page == "history":
+        st.markdown(
+            f'<main class="hz-future-page" lang="{lang}"><span class="hz-eyebrow">'
+            f'{text(lang, "history")}</span><h1>{text(lang, "history")}</h1>'
+            f'<p class="hz-future-copy">{text(lang, "scan_note")}</p></main>',
+            unsafe_allow_html=True,
+        )
+        _render_history()
+        return
+    if page in PLANNED_PAGES:
+        render_coming_soon(text(lang, PLANNED_PAGES[page]), lang)
+        return
     sidebar_brand()
     with st.sidebar:
         model_label = st.selectbox("Modèle", model_options)
