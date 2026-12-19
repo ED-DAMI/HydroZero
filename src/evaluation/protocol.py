@@ -23,6 +23,7 @@ class EvalProtocol:
     """Paramètres d'évaluation communs à tous les modèles."""
 
     metrics: tuple[str, ...] = ("em", "acc_per_position", "cer", "invalid_rate")
+    digit_lengths: tuple[int, ...] = (5, 6)
     n_bootstrap: int = 10_000
     alpha: float = 0.05
     seed: int = 42
@@ -49,6 +50,10 @@ def load_protocol(path: str | Path = "configs/evaluation.yaml") -> EvalProtocol:
         raw: dict[str, Any] = yaml.safe_load(f) or {}
     if "metrics" in raw:
         raw["metrics"] = tuple(raw["metrics"])
+    if "digit_lengths" in raw:
+        raw["digit_lengths"] = tuple(
+            int(length) for length in raw["digit_lengths"]
+        )
     return EvalProtocol(**raw)
 
 

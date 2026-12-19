@@ -15,6 +15,8 @@ from tqdm import tqdm
 from src.data.augmentations import eval_augmentations, train_augmentations
 from src.data.dataset import MeterDataset
 from src.models.factory import build_reader
+from src.postprocessing.consistency import apply_rollover_consistency
+from src.postprocessing.format import format_reading
 from src.training.losses import ctc_loss, multihead_cross_entropy
 from src.training.schedulers import build_scheduler, set_backbone_trainable
 from src.utils.seeding import seed_everything
@@ -96,6 +98,12 @@ def train(config_path: Path) -> Path:
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
     val_loader = DataLoader(val_dataset, batch_size=batch_size)
     options = config.get("train", {})
+    supports_exact_match = name in {"cnn_multihead", "vit_multihead", "vit_queries"}
+    selection_metric = str(options.get("selection_metric", "val_loss"))
+    if selection_metric not in {"val_loss", "exact_match"}:
+        raise ValueError("train.selection_metric doit valoir 'val_loss' ou 'exact_match'.")
+    if selection_metric == "exact_match" and not supports_exact_match:
+        raise ValueError(f"{name} ne fournit pas d'exact match de validation pour la sélection.")
     epochs = int(options.get("epochs", 1))
     learning_rate = float(options.get("lr", 3e-4))
     if name == "cnn_multihead":
@@ -124,7 +132,7 @@ def train(config_path: Path) -> Path:
     writer = SummaryWriter(str(run_dir / "tensorboard"))
     checkpoint = Path("models") / f"{config_path.stem}.pt"
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
-    best_loss, stale_epochs, step = float("inf"), 0, 0
+    best_loss, best_exact_match, stale_epochs, step = float("inf"), -1.0, 0, 0
     for epoch in range(epochs):
         set_backbone_trainable(model, epoch, freeze_epochs)
         model.train()
@@ -147,6 +155,7 @@ def train(config_path: Path) -> Path:
         validation_loss_total = 0.0
         validation_examples = 0
         exact_match_count = 0
+        val_exact_match: float | None = None
         with torch.inference_mode():
             for images, _labels, digits in tqdm(
                 val_loader,
@@ -157,29 +166,51 @@ def train(config_path: Path) -> Path:
             ):
                 images, digits = images.to(device), digits.to(device)
                 batch_examples = images.shape[0]
-                if name in {"cnn_multihead", "vit_multihead", "vit_queries"}:
+                if supports_exact_match:
                     logits = model(images)
                     loss = multihead_cross_entropy(logits, digits)
-                    exact_match_count += int(
-                        (logits.argmax(dim=-1) == digits).all(dim=1).sum().item()
-                    )
+                    probabilities = logits.softmax(dim=-1)
+                    digit_scores, predicted_digits = probabilities.max(dim=-1)
+                    for prediction_row, score_row, target_row in zip(
+                        predicted_digits.cpu().tolist(),
+                        digit_scores.cpu().tolist(),
+                        digits.cpu().tolist(),
+                        strict=True,
+                    ):
+                        text = format_reading("".join(str(digit) for digit in prediction_row))
+                        text = apply_rollover_consistency(text, [float(score) for score in score_row])
+                        target = "".join(str(digit) for digit in target_row)
+                        exact_match_count += int(text == target)
                 else:
                     loss = _compute_loss(name, model, images, digits)
                 validation_loss_total += float(loss.item()) * batch_examples
                 validation_examples += batch_examples
         val_loss = validation_loss_total / max(1, validation_examples)
         writer.add_scalar("val/loss", val_loss, epoch)
-        if name in {"cnn_multihead", "vit_multihead", "vit_queries"}:
+        if supports_exact_match:
             val_exact_match = exact_match_count / max(1, validation_examples)
             writer.add_scalar("val/exact_match", val_exact_match, epoch)
-        print(f"epoch={epoch + 1}/{epochs} val_loss={val_loss:.5f}")
-        if val_loss < best_loss:
+        metric_text = f"epoch={epoch + 1}/{epochs} val_loss={val_loss:.5f}"
+        if val_exact_match is not None:
+            metric_text += f" val_exact_match={val_exact_match:.5f}"
+        print(metric_text)
+        improved = val_loss < best_loss
+        if selection_metric == "exact_match":
+            assert val_exact_match is not None
+            improved = val_exact_match > best_exact_match or (
+                val_exact_match == best_exact_match and val_loss < best_loss
+            )
+        if improved:
             best_loss, stale_epochs = val_loss, 0
+            if val_exact_match is not None:
+                best_exact_match = val_exact_match
             torch.save(
                 {
                     "model": model.state_dict(),
                     "epoch": epoch,
                     "val_loss": val_loss,
+                    "val_exact_match": val_exact_match,
+                    "selection_metric": selection_metric,
                     "config": config,
                 },
                 checkpoint,

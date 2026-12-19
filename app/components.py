@@ -182,8 +182,6 @@ def apply_styles() -> None:
         .hz-empty .ico { font-size: 2.2rem; }
         .hz-empty b { display: block; color: #0B2447; font-size: 1rem; margin: .5rem 0 .2rem; }
         .hz-empty span { color: #5B7083; font-size: .86rem; }
-        .hz-preview-note { background: #FFF3D6; border: 1px solid #F2CC82; border-radius: 12px;
-          color: #684800; padding: .7rem .85rem; margin: .7rem 0; font-size: .8rem; }
         @media (max-width: 700px) {
           .block-container { padding-left: 1rem; padding-right: 1rem; }
           .hz-title { font-size: 1.9rem; }
@@ -242,19 +240,14 @@ def display_reading(
     reading: Reading,
     threshold: float = 0.6,
     *,
-    preview: bool = False,
     model: str = "",
 ) -> None:
     """Affiche les cinq roues, un état de revue, et un score présenté sans surpromesse."""
-    doubtful = (
-        {4}
-        if preview
-        else {
-            position
-            for position, score in enumerate(reading.digit_confidences)
-            if score < threshold
-        }
-    )
+    doubtful = {
+        position
+        for position, score in enumerate(reading.digit_confidences)
+        if score < threshold
+    }
     state = "review_required" if doubtful else "proposed"
     label, tone, guidance = STATUS[state]
     wheels = "".join(
@@ -265,16 +258,10 @@ def display_reading(
     )
     percentage = min(1.0, max(0.0, reading.confidence)) * 100
     model_label = escape(model)
-    score_label = "Score fictif de l'aperçu" if preview else "Score du modèle · non calibré"
-    display_score = "58 % · exemple" if preview else f"{percentage:.0f} %"
-    note = (
-        '<div class="hz-preview-note"><strong>Aperçu fictif.</strong> '
-        "La valeur et le chiffre signalé sont des exemples d'interface, pas une prédiction.</div>"
-        if preview
-        else ""
-    )
+    score_label = "Score du modèle · non calibré"
+    display_score = f"{percentage:.0f} %"
     st.markdown(
-        f'{note}<div class="hz-result" role="group" aria-label="Index proposé, état {label}">'
+        f'<div class="hz-result" role="group" aria-label="Index proposé, état {label}">'
         '<div class="hz-result-head">'
         f'<span class="hz-label">Index proposé · {model_label}</span>'
         f'<span class="hz-badge {tone}">{label}</span></div>'
@@ -286,9 +273,7 @@ def display_reading(
         f'<div class="hz-hint">{guidance}</div></div>',
         unsafe_allow_html=True,
     )
-    if preview:
-        st.caption("Mode aperçu uniquement · désactivez-le pour exiger une vraie inférence.")
-    elif doubtful:
+    if doubtful:
         positions = ", ".join(str(position + 1) for position in sorted(doubtful))
         st.caption(f"Scores bruts sous le seuil expérimental aux positions : {positions}.")
     else:

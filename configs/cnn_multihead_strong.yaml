@@ -1,0 +1,30 @@
+seed: 42
+data:
+  train: data/splits/train.csv
+  val: data/splits/val.csv
+  test: data/splits/test.csv
+  image_size: [32, 160]
+model:
+  name: cnn_multihead
+  backbone: resnet18
+  pretrained: true
+  n_digits: 5
+  n_classes: 10
+train:
+  epochs: 15
+  batch_size: 64
+  lr: 0.001
+  backbone_lr: 0.0001
+  weight_decay: 0.0001
+  scheduler: cosine
+  freeze_epochs: 1
+  patience: 4
+  selection_metric: exact_match
+evaluation:
+  batch_size: 64
+augmentations:
+  blur: true
+  glare: true
+  contrast: true
+  perspective: true
+  jpeg_noise: true

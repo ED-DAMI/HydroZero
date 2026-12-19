@@ -1,4 +1,7 @@
 # Protocole d'évaluation commun (à figer avant le test officiel)
+digit_lengths:
+  - 5
+  - 6
 metrics: [em, acc_per_position, cer, invalid_rate, off_by_one]
 n_bootstrap: 10000
 alpha: 0.05

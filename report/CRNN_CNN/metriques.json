@@ -1,0 +1,44 @@
+{
+  "Validation": {
+    "images": 2162.0,
+    "precision_sequence": 0.9639222941720629,
+    "precision_1_erreur_max": 0.9930619796484736,
+    "precision_chiffre": 0.9870443173695497,
+    "CER": 0.009292351679771264
+  },
+  "Test (global)": {
+    "images": 2400.0,
+    "precision_sequence": 0.95625,
+    "precision_1_erreur_max": 0.9933333333333333,
+    "precision_chiffre": 0.9854838709677419,
+    "CER": 0.010564516129032258
+  },
+  "Test : 5 chiffres": {
+    "images": 2000.0,
+    "precision_sequence": 0.985,
+    "precision_1_erreur_max": 0.999,
+    "precision_chiffre": 0.996,
+    "CER": 0.0032
+  },
+  "Test : 6 chiffres": {
+    "images": 400.0,
+    "precision_sequence": 0.8125,
+    "precision_1_erreur_max": 0.965,
+    "precision_chiffre": 0.9416666666666667,
+    "CER": 0.04125
+  },
+  "Test : index vus": {
+    "images": 1716.0,
+    "precision_sequence": 0.9796037296037297,
+    "precision_1_erreur_max": 0.9982517482517482,
+    "precision_chiffre": 0.9950789654383154,
+    "CER": 0.00434882124055848
+  },
+  "Test : index jamais vus": {
+    "images": 684.0,
+    "precision_sequence": 0.8976608187134503,
+    "precision_1_erreur_max": 0.9809941520467836,
+    "precision_chiffre": 0.962588749317313,
+    "CER": 0.02539595849262698
+  }
+}

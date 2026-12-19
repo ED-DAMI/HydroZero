@@ -111,6 +111,7 @@ def evaluate_predictions(
             "seed": protocol.seed,
         },
         "metrics": metrics,
+        "by_length": full["by_length"],
         "em_ci": {"level": round(1 - protocol.alpha, 4), "low": low, "high": high},
     }
 
@@ -219,9 +220,8 @@ def run_evaluation(
     return report, path
 
 
-# --------------------------------------------------------------------------- #
+
 # Lecture d'un split avec un modèle (code de develop, conservé)
-# --------------------------------------------------------------------------- #
 def _predict_cnn_in_batches(
     pipeline: MeterReadingPipeline,
     csv_path: Path,
