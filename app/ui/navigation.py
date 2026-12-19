@@ -1,4 +1,4 @@
-"""Shared floating navigation shell and honest placeholders for later modules."""
+"""Shared navigation shell and explicit availability routes for later modules."""
 # ruff: noqa: E501 -- HTML fragments are kept readable as single semantic elements.
 
 from __future__ import annotations
@@ -22,9 +22,11 @@ PLANNED_PAGES = {
 }
 
 
-def _url(page: str, lang: str, fragment: str = "") -> str:
+def _url(page: str, lang: str, fragment: str = "", session_id: str | None = None) -> str:
     suffix = f"#{fragment}" if fragment else ""
-    return f"?page={page}&lang={lang}{suffix}"
+    sid = session_id if session_id is not None else str(st.query_params.get("sid", ""))
+    session = f"&sid={sid}" if sid else ""
+    return f"?page={page}&lang={lang}{session}{suffix}"
 
 
 def _page_link(page: str, label: str, lang: str, *, active: bool = False) -> str:

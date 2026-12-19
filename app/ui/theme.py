@@ -416,3 +416,115 @@ def apply_clear_water_styles(*, hide_sidebar: bool = False) -> None:
         """.replace("__SHELL_CSS__", shell_css),
         unsafe_allow_html=True,
     )
+
+
+def apply_smart_scan_styles() -> None:
+    """Extend Clear Water tokens to the interactive recognition workspace."""
+    st.markdown(
+        """
+        <style>
+        .hz-scan-page, .hz-history-page { max-width:1420px; margin:0 auto 20px; padding:8px 0 2px; }
+        .hz-scan-eyebrow { display:inline-flex; align-items:center; min-height:27px; padding:5px 12px;
+          border-radius:999px; background:#DCEFF2; color:#0D7C8F; font-size:.68rem;
+          font-weight:800; letter-spacing:.15em; }
+        .hz-scan-page h1 { margin:14px 0 3px; color:#0A2E3A; font-size:clamp(2.25rem,5vw,4.1rem);
+          font-weight:760; letter-spacing:-.055em; line-height:1.04; }
+        .hz-scan-page>p { margin:8px 0 0; color:#5D7B88; font-size:clamp(.95rem,1.5vw,1.12rem); }
+        .hz-scan-preprocess-note { max-width:1420px; margin:14px auto 0; color:#5D7B88;
+          font-size:.8rem; line-height:1.55; }
+        .stApp .st-key-hz-scan-capture,
+        .stApp .st-key-hz-scan-intelligence {
+          min-width:0; border:1px solid rgba(255,255,255,.92) !important; border-radius:28px !important;
+          padding:clamp(14px,2vw,25px) !important; background:rgba(255,255,255,.87) !important;
+          box-shadow:0 16px 46px rgba(15,77,91,.075) !important; }
+        .stApp .st-key-hz-scan-intelligence {
+          background:linear-gradient(145deg,rgba(211,239,227,.92),rgba(232,247,239,.87)) !important; }
+        .hz-scan-card-marker { display:block; width:0; height:0; overflow:hidden; }
+        .stApp .st-key-hz-scan-capture h3, .stApp .st-key-hz-scan-intelligence h3 {
+          color:#0A2E3A; font-size:1.15rem; font-weight:750; letter-spacing:-.035em; }
+        .stApp [data-testid="stFileUploaderDropzone"] { min-height:100px; padding:15px; border-radius:18px;
+          background:#F7FCFD; border:1.5px dashed #9DCFD7; }
+        .stApp [data-testid="stCameraInput"] { border-radius:18px; overflow:hidden; }
+        .stApp [data-testid="stImage"] img { border-radius:15px; }
+        .stApp [data-testid="stExpander"] { border:1px solid rgba(13,124,143,.16); border-radius:16px;
+          background:rgba(226,241,246,.56); }
+        .stApp div[role="radiogroup"] { gap:7px; flex-wrap:wrap; }
+        .stApp div[role="radiogroup"] label { min-height:42px; padding:8px 13px; border:1px solid #D5E7EB;
+          border-radius:999px; background:#fff; color:#365D69; }
+        .stApp [data-testid="stWidgetLabel"] p, .stApp label { color:#315765; }
+        .stApp .stButton > button, .stApp [data-testid="stDownloadButton"] button {
+          min-height:46px; border:1px solid #0D7C8F; border-radius:999px; background:#0D7C8F;
+          color:#fff !important; font-weight:750; box-shadow:0 8px 20px rgba(13,124,143,.16); }
+        .stApp .stButton > button:hover, .stApp [data-testid="stDownloadButton"] button:hover {
+          border-color:#0A6574; background:#0A6574; color:#fff !important; transform:translateY(-1px); }
+        .stApp .stButton > button:disabled { border-color:#D6E8EB !important; background:#E2F1F3 !important;
+          color:#6D8992 !important; box-shadow:none !important; cursor:not-allowed; }
+        .hz-scan-wheel-window { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;
+          width:100%; margin:8px 0 15px; padding:14px; border:1px solid rgba(255,255,255,.15);
+          border-radius:22px; background:#0A2E3A; box-shadow:inset 0 0 0 1px rgba(8,53,64,.1); }
+        .hz-scan-wheel { display:flex; min-width:0; min-height:84px; align-items:center; justify-content:center;
+          flex-direction:column; gap:5px; border:1px solid rgba(255,255,255,.15); border-radius:13px;
+          background:#15505C; color:#fff; animation:hz-digit-in .35s ease both; }
+        .hz-scan-wheel:nth-child(2) { animation-delay:.05s; } .hz-scan-wheel:nth-child(3) { animation-delay:.1s; }
+        .hz-scan-wheel:nth-child(4) { animation-delay:.15s; } .hz-scan-wheel:nth-child(5) { animation-delay:.2s; }
+        .hz-scan-wheel b { font:750 clamp(1.8rem,4vw,2.65rem)/1 ui-monospace,Consolas,monospace; }
+        .hz-scan-wheel small { color:#BFE4E7; font-size:.66rem; }
+        .hz-scan-progress { position:relative; overflow:hidden; margin:10px 0; padding:13px 15px 13px 22px;
+          border-radius:14px; background:#DCEFF2; color:#0A6574; font-weight:700; }
+        .hz-scan-progress-line { position:absolute; inset:0 auto 0 0; width:22%;
+          background:linear-gradient(90deg,transparent,rgba(13,124,143,.2),transparent);
+          animation:hz-scan-sweep 1.25s ease-in-out infinite; }
+        @keyframes hz-scan-sweep { from { transform:translateX(-120%); } to { transform:translateX(520%); } }
+        @keyframes hz-digit-in { from { opacity:.35; transform:translateY(7px); } to { opacity:1; transform:none; } }
+        .hz-scan-page [data-testid="stMetric"] { min-width:0; padding:9px 10px; border:1px solid #E0ECEE;
+          border-radius:14px; background:rgba(255,255,255,.75); }
+        .hz-scan-page [data-testid="stMetricLabel"] { color:#5D7B88; font-size:.7rem; }
+        .hz-scan-page [data-testid="stMetricValue"] { color:#0D7C8F; font-size:1.05rem; }
+        .hz-history-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+          gap:12px; margin:14px 0 18px; }
+        .hz-history-item { min-width:0; padding:16px 18px; border:1px solid #D7E8E9; border-radius:18px;
+          background:rgba(255,255,255,.86); box-shadow:0 8px 24px rgba(15,77,91,.045); }
+        .hz-history-item-heading { display:flex; align-items:center; justify-content:space-between; gap:12px;
+          margin-bottom:12px; }
+        .hz-history-item-heading code { color:#0D7C8F; font:750 1.2rem ui-monospace,Consolas,monospace;
+          letter-spacing:.08em; }
+        .hz-history-status { display:inline-flex; max-width:65%; padding:6px 9px; border-radius:999px;
+          background:#E2F1F6; color:#315765; font-size:.67rem; text-align:center; }
+        .hz-status-verified { background:#D3EFE3; color:#247A59; }
+        .hz-status-corrected { background:#FBE7C2; color:#85551B; }
+        .hz-history-item p { display:grid; grid-template-columns:minmax(90px,.8fr) minmax(0,1.5fr);
+          gap:10px; margin:7px 0; color:#718A92; font-size:.72rem; }
+        .hz-history-item p span { min-width:0; color:#234B58; font-weight:600; overflow-wrap:anywhere; }
+        .hz-scan-page [data-testid="stForm"] { padding:12px; border:1px solid #D8E9E8; border-radius:16px;
+          background:rgba(255,255,255,.62); }
+        .hz-scan-page [data-testid="stAlert"] { border-radius:15px; }
+        .stApp .st-key-hz-scan-intelligence > div { min-width:0; }
+        @media(max-width:900px) {
+          .stApp:has(.hz-scan-capture-marker) [data-testid="stMainBlockContainer"] > div[data-testid="stHorizontalBlock"] {
+            flex-wrap:wrap; gap:16px; }
+          .stApp:has(.hz-scan-capture-marker) [data-testid="stMainBlockContainer"] > div[data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            flex:1 1 100%; min-width:100% !important; width:100% !important; }
+        }
+        @media(max-width:600px) {
+          .hz-scan-page { margin-bottom:14px; }
+          .hz-scan-page h1 { font-size:clamp(2rem,10vw,3rem); }
+          .stApp .st-key-hz-scan-capture, .stApp .st-key-hz-scan-intelligence {
+            padding:13px !important; border-radius:22px !important; }
+          .stApp .st-key-hz-scan-capture [data-testid="stHorizontalBlock"],
+          .stApp .st-key-hz-scan-intelligence [data-testid="stHorizontalBlock"] {
+            flex-wrap:wrap; gap:8px; }
+          .stApp .st-key-hz-scan-capture [data-testid="stColumn"],
+          .stApp .st-key-hz-scan-intelligence [data-testid="stColumn"] {
+            flex:1 1 100%; min-width:100% !important; width:100% !important; }
+          .hz-scan-wheel-window { gap:5px; padding:9px; border-radius:17px; }
+          .hz-scan-wheel { min-height:68px; border-radius:10px; }
+          .hz-scan-wheel b { font-size:clamp(1.55rem,9vw,2.15rem); }
+          .stApp .stButton > button, .stApp [data-testid="stDownloadButton"] button { min-height:48px; }
+        }
+        @media(prefers-reduced-motion:reduce) {
+          .hz-scan-wheel, .hz-scan-progress-line { animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )

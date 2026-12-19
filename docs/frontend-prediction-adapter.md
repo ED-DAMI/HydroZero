@@ -1,8 +1,11 @@
 # Front-end prediction adapter
 
-The Streamlit review flow uses `PredictionClient`. Its local provider wraps the
-shared `MeterReadingPipeline`; its mock provider returns a clearly labelled,
-fictional sample for UI-only demonstrations.
+The live Smart Scan uses only trained-model inference through the shared
+`MeterReadingPipeline` (`LocalPredictionClient`) or the existing HTTP inference
+API (`HTTPPredictionClient`). A mock prediction provider is not present in the
+runtime package. If a checkpoint or API is unavailable, Smart Scan reports that
+state and does not create a reading. The former fixed-value preview path was
+removed from the Streamlit router.
 
 ## CNN selection and offline loading
 
@@ -66,6 +69,6 @@ The API is a local development service with no authentication or TLS. It is
 not configured as a public production endpoint; production hosting still needs
 an HTTPS reverse proxy, access control, and deployment-level concurrency limits.
 
-The mock result (`00427`) is illustrative only. It must not be used for model
-evaluation, reported as an actual meter reading, or presented as measured
-confidence.
+Automated tests may use isolated fake HTTP responses to verify the existing API
+contract. Those fixtures remain inside the test suite and are never selected by
+the running application.
