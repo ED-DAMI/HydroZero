@@ -245,9 +245,12 @@ existing screenshots remain historical Phase 1 review artifacts.
 | Frozen 40-epoch checkpoint | Present locally; ignored by Git; shared Drive location/team permission not verified |
 | Older generic `models/cnn_multihead.pt` | Present locally and ignored; epoch 3 / 32 x 160; not the frozen model |
 | Legacy `models/cnn_multihead_strong_aspect_40ep.yaml` copy | Present locally and ignored; differs from the canonical tracked YAML; do not use as the handover config |
-| Full V4 validation prediction CSV | Unavailable; do not regenerate as part of this handover |
-| V1 through V3 raw Colab logs | Unavailable; summary metrics are recorded in the experiment report from supplied epoch outputs |
-| Official test inference artifact | No local prediction artifact identified for this CNN run; official test metrics are recorded historical Colab results |
+| Full V4 validation prediction CSV | Not found locally or in connected Drive; do not recreate as part of this handover |
+| Raw logs for the exact V1/V2/V3 chart runs | Unavailable; the 34.40%, 47.20%, and 64.11% summaries remain in the experiment report from supplied outputs |
+| Earlier local TensorBoard runs | Ignored under `experiments/`; a different 15-epoch run peaks at 34.17% in epoch 12, and another at 33.75% in epoch 15; these do not reproduce the chart V1 run |
+| Older validation predictions | Ignored CSVs for `cnn_multihead`, `cnn_lr1e3`, and `cnn_lr3e4` exist locally; they are not V4 artifacts |
+| Legacy test-predictions CSV | `experiments/cnn_multihead_test_predictions.csv` exists locally but its run/checkpoint linkage was not verified; it was not opened, scored, or treated as a V4 artifact |
+| Official test result | 93.50% exact match and 98.58% digit accuracy are recorded Colab metrics; the matching V4 test-prediction artifact is not verified |
 
 Do not retrain the frozen model, alter the split files, or rerun/tune on the official test
 split to recreate missing artifacts.
