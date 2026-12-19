@@ -43,11 +43,12 @@ tests, and report are tracked on `develop`.
 README and presentation/demo materials. It does not contain the ignored `.pt` checkpoint.
 - PR [#46](https://github.com/ED-DAMI/HydroZero/pull/46), merged as `67e6c27`, added UI
 review assets. It does not contain the ignored `.pt` checkpoint.
-- The old `israe-model-strength` remote tip `fc54456` has no commits ahead of `develop`;
-  `develop` is one commit ahead of it. The current Clear Water feature branch is
-  `feat/israe-clear-water-overview`, with pushed tip `b7f6d95` and open draft PR
-  [#47](https://github.com/ED-DAMI/HydroZero/pull/47). Its Smart Scan and lab tests are on
-  that feature branch but have not yet merged to `develop`.
+- The local remote-tracking ref `origin/israe-model-strength` still points to `fc54456`,
+  but a direct `git ls-remote` check found no current remote branch with that name. The
+  stale local tip is already contained in `develop`, which is one commit ahead of it. The
+  current Clear Water feature branch is `feat/israe-clear-water-overview`, with pushed tip
+  `b7f6d95` and open draft PR [#47](https://github.com/ED-DAMI/HydroZero/pull/47). Its Smart
+  Scan and lab tests are on that feature branch but have not yet merged to `develop`.
 
 Git has no object for `models/cnn_multihead_strong_aspect_40ep.pt` in the inspected local
 and remote refs. Team members can fetch the source and tests, but they still need the
