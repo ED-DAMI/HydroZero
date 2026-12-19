@@ -33,9 +33,12 @@ All **42 unit tests passed** in the local environment.
 
 ## Checkpoint installation for teammates
 
-Obtain `cnn_multihead_strong_aspect_40ep.pt` from the team's shared model-artifact storage
-(currently `HydroZero-runs/cnn_multihead_strong_aspect_40ep.pt`). Place it at this exact
-repository-relative path:
+Obtain `cnn_multihead_strong_aspect_40ep.pt` from the team's approved shared model-artifact
+storage, when the team owner has uploaded it and confirmed teammate access. A historical
+Colab output records a copy under `HydroZero-runs/`, but the current shared Drive location
+and permissions have not been verified. See [CNN model handover](cnn-model-handover.md)
+for the current availability check and upload/verification procedure. Place the file at
+this exact repository-relative path:
 
 ```text
 models/cnn_multihead_strong_aspect_40ep.pt
