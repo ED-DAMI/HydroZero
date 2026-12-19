@@ -1,4 +1,4 @@
-"""Bounded in-memory records keyed by an opaque HydroZero browser-session token."""
+"""Bounded in-memory records keyed to the current Streamlit browser session."""
 
 from __future__ import annotations
 
@@ -10,19 +10,35 @@ from typing import Any
 
 import streamlit as st
 
+from app.ui.browser_session import browser_session_key
+
 MAX_SESSIONS = 128
 MAX_RECORDS_PER_SESSION = 30
-_SESSION_ID = re.compile(r"^[0-9a-f]{32}$")
+_SESSION_STATE_KEY = "_hydrozero_private_session_key"
 _lock = threading.RLock()
 _sessions: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
 
 
 def current_session_id() -> str:
-    """Return the validated URL session token, creating one on first visit."""
-    candidate = str(st.query_params.get("sid", ""))
-    if not _SESSION_ID.fullmatch(candidate):
+    """Return this tab's random sessionStorage key, never a URL credential.
+
+    Ignore and remove legacy ``?sid=`` values so copied or guessed URLs cannot
+    select another browser session's in-memory reading history.
+    """
+    # Mutating Streamlit's query-param proxy triggers a rerun. Only remove a
+    # legacy value when one is present; an unconditional pop can keep rerunning
+    # some Streamlit versions even when the URL is already clean.
+    if "sid" in st.query_params:
+        st.query_params.pop("sid")
+    browser_candidate = browser_session_key()
+    if isinstance(browser_candidate, str) and re.fullmatch(r"[0-9a-f]{32}", browser_candidate):
+        st.session_state[_SESSION_STATE_KEY] = browser_candidate
+        return browser_candidate
+
+    candidate = st.session_state.get(_SESSION_STATE_KEY)
+    if not isinstance(candidate, str) or len(candidate) != 32:
         candidate = secrets.token_hex(16)
-        st.query_params["sid"] = candidate
+        st.session_state[_SESSION_STATE_KEY] = candidate
     return candidate
 
 

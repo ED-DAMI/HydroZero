@@ -14,7 +14,7 @@ def render_coming_soon(page_title: str, lang: str) -> None:
     st.html(
         f"""
         <main class="hz-future-page" lang="{escape(lang)}">
-          <span class="hz-eyebrow"><i></i>{escape(text(lang, 'phase_one'))}</span>
+          <span class="hz-eyebrow"><i></i>HydroZero · availability</span>
           <h1>{escape(page_title)}</h1>
           <p>{escape(text(lang, 'future_title'))}</p>
           <p class="hz-future-copy">{escape(text(lang, 'future_copy'))}</p>

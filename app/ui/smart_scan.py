@@ -597,7 +597,9 @@ def render_smart_scan(lang: str, session_id: str) -> None:
         with st.container(border=True, key="hz-scan-intelligence"):
             st.html('<span class="hz-scan-card-marker hz-scan-intelligence-marker"></span>')
             st.markdown(f"### {_t(lang, 'intelligence')} · {_t(lang, 'passport')}")
-            passport = _passport_by_id(st.session_state.get("hz_active_passport_id", active_id), session_id)
+            passport = _passport_by_id(
+                st.session_state.get("hz_active_passport_id", active_id), session_id
+            )
             if passport is None:
                 st.info(f"**{_t(lang, 'empty')}**\n\n{_t(lang, 'empty_help')}")
             else:
@@ -666,19 +668,19 @@ def render_reading_history(lang: str, session_id: str) -> None:
         '<article class="hz-history-item" role="listitem">'
         f'<div class="hz-history-item-heading"><code>{escape(row["Prediction"])}</code>'
         f'<span class="hz-history-status hz-status-{escape(row["Status"])}">'
-        f'{escape(status_labels[row["Passport ID"]])}'
-        '</span></div>'
-        f'<p>{escape(_t(lang, "passport_id"))}: <span>{escape(row["Passport ID"])}</span></p>'
-        f'<p>{escape(_t(lang, "captured"))}: <span>{escape(row["Captured"])}</span></p>'
-        f'<p>{escape(_t(lang, "confirmed"))}: <span>{escape(row["Confirmed"])}</span></p>'
-        f'<p>{escape(_t(lang, "model"))}: <span>{escape(row["Model"])}</span></p>'
-        f'<p>{escape(_t(lang, "duration"))}: <span>{row["Time (ms)"]:.1f} ms</span></p>'
-        '</article>'
+        f"{escape(status_labels[row['Passport ID']])}"
+        "</span></div>"
+        f"<p>{escape(_t(lang, 'passport_id'))}: <span>{escape(row['Passport ID'])}</span></p>"
+        f"<p>{escape(_t(lang, 'captured'))}: <span>{escape(row['Captured'])}</span></p>"
+        f"<p>{escape(_t(lang, 'confirmed'))}: <span>{escape(row['Confirmed'])}</span></p>"
+        f"<p>{escape(_t(lang, 'model'))}: <span>{escape(row['Model'])}</span></p>"
+        f"<p>{escape(_t(lang, 'duration'))}: <span>{row['Time (ms)']:.1f} ms</span></p>"
+        "</article>"
         for row in rows
     )
     st.html(
         f'<section class="hz-history-list" role="list" aria-label="{escape(_t(lang, "history_results"))}">'
-        f'{history_cards}</section>'
+        f"{history_cards}</section>"
     )
     if rows:
         table, selector = st.columns([1.1, 1])

@@ -2,11 +2,15 @@
 
 import csv
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from PIL import Image
 
+from app.ui import session_store
+from app.ui.navigation import _url
+from app.ui.overview import _page_href
 from app.ui.scan_data import (
     compact_image_data_uri,
     crop_rgb_image,
@@ -18,7 +22,13 @@ from app.ui.scan_data import (
     validation_difficulty_tags,
     validation_examples,
 )
-from app.ui.session_store import MAX_RECORDS_PER_SESSION, add_reading, get_reading, list_readings
+from app.ui.session_store import (
+    MAX_RECORDS_PER_SESSION,
+    add_reading,
+    current_session_id,
+    get_reading,
+    list_readings,
+)
 from app.ui.smart_scan import _local_models
 
 
@@ -228,10 +238,13 @@ def test_report_is_printable_embeds_images_and_escapes_user_text():
 
 def test_session_history_survives_page_state_and_is_bounded():
     session_id = __import__("secrets").token_hex(16)
+    other_session_id = __import__("secrets").token_hex(16)
     first = {"id": "first"}
     add_reading(session_id, first)
 
     assert list_readings(session_id) == [first]
+    assert list_readings(other_session_id) == []
+    assert get_reading(other_session_id, "first") is None
     assert get_reading(session_id, "first") is first
     assert get_reading(session_id, "missing") is None
 
@@ -242,3 +255,77 @@ def test_session_history_survives_page_state_and_is_bounded():
     assert len(retained) == MAX_RECORDS_PER_SESSION
     assert retained[0]["id"] == f"record-{MAX_RECORDS_PER_SESSION + 1}"
     assert get_reading(session_id, "first") is None
+
+
+def test_session_history_key_is_private_to_streamlit_state(monkeypatch):
+    monkeypatch.setattr(session_store, "browser_session_key", lambda: None)
+    legacy_query = {"sid": "a" * 32}
+    first_state = {}
+    monkeypatch.setattr(
+        session_store,
+        "st",
+        SimpleNamespace(query_params=legacy_query, session_state=first_state),
+    )
+
+    first_id = current_session_id()
+    assert current_session_id() == first_id
+    assert first_id != "a" * 32
+    assert "sid" not in legacy_query
+    add_reading(first_id, {"id": "private-passport"})
+
+    second_query = {"sid": first_id}
+    second_state = {}
+    monkeypatch.setattr(
+        session_store,
+        "st",
+        SimpleNamespace(query_params=second_query, session_state=second_state),
+    )
+    second_id = current_session_id()
+
+    assert second_id != first_id
+    assert "sid" not in second_query
+    assert list_readings(second_id) == []
+    assert get_reading(second_id, "private-passport") is None
+
+
+def test_browser_session_keys_survive_reload_without_using_the_url(monkeypatch):
+    first_query = {"sid": "legacy-bearer-value"}
+    first_state = {}
+    monkeypatch.setattr(session_store, "browser_session_key", lambda: "a" * 32)
+    monkeypatch.setattr(
+        session_store,
+        "st",
+        SimpleNamespace(query_params=first_query, session_state=first_state),
+    )
+    first_id = current_session_id()
+    add_reading(first_id, {"id": "browser-private-passport"})
+
+    # A full-page app navigation creates fresh Streamlit state, but the same tab
+    # returns the opaque key from sessionStorage and can continue its history.
+    reloaded_state = {}
+    monkeypatch.setattr(
+        session_store,
+        "st",
+        SimpleNamespace(query_params={}, session_state=reloaded_state),
+    )
+    assert current_session_id() == first_id
+    assert get_reading(first_id, "browser-private-passport") is not None
+
+    # A second tab/browser receives its own key even when the copied URL has the
+    # same legacy sid value.
+    second_query = {"sid": "legacy-bearer-value"}
+    monkeypatch.setattr(session_store, "browser_session_key", lambda: "b" * 32)
+    monkeypatch.setattr(
+        session_store,
+        "st",
+        SimpleNamespace(query_params=second_query, session_state={}),
+    )
+    second_id = current_session_id()
+    assert second_id != first_id
+    assert list_readings(second_id) == []
+    assert "sid" not in first_query and "sid" not in second_query
+
+
+def test_navigation_urls_do_not_expose_session_tokens():
+    assert "sid" not in _url("scan", "en")
+    assert "sid" not in _page_href("scan", "fr")

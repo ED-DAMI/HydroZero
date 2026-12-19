@@ -22,11 +22,9 @@ PLANNED_PAGES = {
 }
 
 
-def _url(page: str, lang: str, fragment: str = "", session_id: str | None = None) -> str:
+def _url(page: str, lang: str, fragment: str = "") -> str:
     suffix = f"#{fragment}" if fragment else ""
-    sid = session_id if session_id is not None else str(st.query_params.get("sid", ""))
-    session = f"&sid={sid}" if sid else ""
-    return f"?page={page}&lang={lang}{session}{suffix}"
+    return f"?page={page}&lang={lang}{suffix}"
 
 
 def _page_link(page: str, label: str, lang: str, *, active: bool = False) -> str:
@@ -38,13 +36,27 @@ def _page_link(page: str, label: str, lang: str, *, active: bool = False) -> str
     )
 
 
-def _menu(title: str, children: tuple[tuple[str, str], ...], lang: str) -> str:
+def _menu(
+    title: str,
+    children: tuple[tuple[str, str], ...],
+    lang: str,
+    *,
+    active_page: str | None = None,
+) -> str:
+    active_class = " is-active" if any(page == active_page for page, _key in children) else ""
+
+    def link(page: str, key: str) -> str:
+        current = ' aria-current="page"' if page == active_page else ""
+        return (
+            f'<a href="{_url(page, lang)}"{current}>'
+            f'{escape(text(lang, key))}<span aria-hidden="true">↗</span></a>'
+        )
+
     links = "".join(
-        f'<a href="{_url(page, lang)}">{escape(text(lang, key))}<span aria-hidden="true">↗</span></a>'
-        for page, key in children
+        link(page, key) for page, key in children
     )
     return (
-        '<details class="hz-nav-menu"><summary>'
+        f'<details class="hz-nav-menu{active_class}"><summary>'
         f'{escape(title)} <span class="hz-chevron" aria-hidden="true">⌄</span>'
         f'</summary><div class="hz-dropdown">{links}</div></details>'
     )
@@ -69,6 +81,7 @@ def render_navigation(lang: str, active: str) -> None:
                     ("wheel-lab", "wheel_lab"),
                 ),
                 lang,
+                active_page=active,
             ),
             _menu(
                 text(lang, "discovery"),
@@ -79,6 +92,7 @@ def render_navigation(lang: str, active: str) -> None:
                     ("challenge", "challenge_link"),
                 ),
                 lang,
+                active_page=active,
             ),
         ]
     )

@@ -1,4 +1,4 @@
-"""Small, explicit English/French copy catalog for the Phase 1 interface."""
+"""Small, explicit English/French copy catalog for the application UI."""
 
 from __future__ import annotations
 
@@ -20,8 +20,14 @@ COPY = {
         ),
         "explore": "Explore Smart Scan",
         "history_button": "Reading history",
-        "illustration": "Illustration · demonstration value, not a live prediction",
-        "meter_aria": "Illustrated mechanical water meter showing a demonstration reading",
+        "illustration": (
+            "Recorded validation example: {reading} · {image} · {model}, epoch {epoch}. "
+            "Decorative scanning animation; no inference is running."
+        ),
+        "meter_aria": (
+            "Recorded validation sample {image}: model {model}, epoch {epoch}, "
+            "reading {reading}. Decorative meter illustration."
+        ),
         "digit_accuracy": "Digit accuracy · official test",
         "exact_match": "Exact match · official test",
         "dataset_images": "Dataset images · 5-digit",
@@ -41,10 +47,12 @@ COPY = {
         "training": "Training",
         "duration": "Training duration",
         "not_recorded": "Not recorded in the experiment artifacts",
+        "source": "Evidence",
         "data_integrity": "Data integrity",
         "audit_subtitle": "Four recorded dataset checks",
-        "all_clear": "4 checks passed",
-        "checks_clean": "checks clean",
+        "all_clear": "Recorded audit",
+        "checks_clean": "documented checks",
+        "audit_ring_label": "Four checks in the previously reported dataset audit",
         "missing_images": "Missing images",
         "shared_paths": "Shared image paths",
         "cross_duplicates": "Exact cross-split image duplicates",
@@ -63,13 +71,12 @@ COPY = {
         "model_arena": "Model Arena",
         "stress_lab": "Stress Lab",
         "wheel_lab": "Wheel Lab",
-        "phase_one": "Phase 1 · Overview and navigation shell",
-        "simulation_note": "Meter illustration is decorative. No inference is running here.",
-        "future_title": "This module is planned",
+        "platform_status": "Clear Water · recorded results are labeled",
+        "simulation_note": "Decorative meter illustration · no model is running here.",
+        "future_title": "This module is not available yet",
         "future_copy": (
-            "The Phase 1 prototype includes the Overview, navigation shell, and existing Smart "
-            "Scan entry point. This module will be built in a later phase using verified "
-            "project data."
+            "No results or controls are shown until the required project data and functionality "
+            "are available."
         ),
         "back_home": "Back to Overview",
         "scan_note": "The Smart Scan page accepts a cropped five-wheel display.",
@@ -91,8 +98,14 @@ COPY = {
         ),
         "explore": "Essayer la lecture IA",
         "history_button": "Historique des lectures",
-        "illustration": "Illustration · valeur de démonstration, sans prédiction en direct",
-        "meter_aria": "Illustration d’un compteur mécanique avec une valeur de démonstration",
+        "illustration": (
+            "Exemple de validation enregistré : {reading} · {image} · {model}, époque {epoch}. "
+            "Balayage décoratif ; aucune inférence n’est en cours."
+        ),
+        "meter_aria": (
+            "Échantillon de validation enregistré {image} : modèle {model}, époque {epoch}, "
+            "lecture {reading}. Illustration décorative du compteur."
+        ),
         "digit_accuracy": "Exactitude par chiffre · test officiel",
         "exact_match": "Index exact · test officiel",
         "dataset_images": "Images du jeu · 5 chiffres",
@@ -112,10 +125,12 @@ COPY = {
         "training": "Entraînement",
         "duration": "Durée d’entraînement",
         "not_recorded": "Non enregistrée dans les artefacts d’expérience",
+        "source": "Source",
         "data_integrity": "Intégrité des données",
         "audit_subtitle": "Quatre contrôles documentés du jeu de données",
-        "all_clear": "4 contrôles réussis",
-        "checks_clean": "contrôles OK",
+        "all_clear": "Audit documenté",
+        "checks_clean": "contrôles documentés",
+        "audit_ring_label": "Quatre contrôles de l’audit du jeu de données déjà rapporté",
         "missing_images": "Images manquantes",
         "shared_paths": "Chemins d’images partagés",
         "cross_duplicates": "Doublons exacts entre splits",
@@ -134,12 +149,12 @@ COPY = {
         "model_arena": "Arène des modèles",
         "stress_lab": "Labo Stress",
         "wheel_lab": "Labo Roues",
-        "phase_one": "Phase 1 · Vue d’ensemble et navigation",
-        "simulation_note": "Le compteur est décoratif. Aucune inférence n’est en cours.",
-        "future_title": "Ce module est prévu",
+        "platform_status": "Clear Water · les résultats enregistrés sont indiqués",
+        "simulation_note": "Compteur décoratif · aucun modèle n’est en cours d’exécution.",
+        "future_title": "Ce module n’est pas encore disponible",
         "future_copy": (
-            "Le prototype de phase 1 comprend la vue d’ensemble, la navigation et l’accès à la "
-            "lecture existante. Ce module sera construit plus tard à partir de données vérifiées."
+            "Aucun résultat ni contrôle n’est affiché tant que les données et fonctionnalités "
+            "nécessaires ne sont pas disponibles."
         ),
         "back_home": "Retour à la vue d’ensemble",
         "scan_note": "La lecture IA attend une image recadrée sur les cinq roues.",
