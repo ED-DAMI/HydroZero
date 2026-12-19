@@ -227,6 +227,10 @@ Relevant tracked implementation and test sources include:
   `tests/test_app_model_config.py`, `tests/test_inference_pipeline.py`,
   `tests/test_inference_api.py`, `tests/test_smart_scan.py`, and
   `tests/test_laboratory_models.py`.
+- Dedicated contribution checks on `feat/israe-cnn-multihead`:
+  `tests/test_cnn_multihead_frozen_checkpoint.py` loads the pinned checkpoint and checks
+  its five-head output; `tests/test_cnn_multihead_v4_artifacts.py` verifies the reproduced
+  validation CSV, leading zeroes, validation-only scope, and generated-artifact hashes.
 - Dataset split verification: `tests/test_splits.py` and `src/data/splits.py`.
 - Experiment reports: `docs/cnn-multihead-strong.md` and
   `docs/cnn-multihead-aspect-ratio-results.md`.
@@ -247,6 +251,10 @@ These are automated software tests, not new scientific evaluation. The recorded 
 validation metrics are documented in `docs/cnn-multihead-aspect-ratio-results.md`. The
 93.50% official test exact match and 98.58% official test digit accuracy were obtained in
 Colab and were **not rerun locally** for this handover.
+
+After adding the two dedicated checks, the full `.venv-clean` regression suite passed:
+198 tests. Focused Ruff, Python compilation, `uv pip check` (181 packages), and
+`uv lock --check` also passed on this branch.
 
 The older `artifacts/clear-water-phase1/capture_and_check.py` is a Phase 1 capture script,
 not a current browser regression suite. It hardcodes a Chrome installation path, writes
