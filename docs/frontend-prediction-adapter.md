@@ -1,8 +1,11 @@
 # Front-end prediction adapter
 
-The Streamlit review flow uses `PredictionClient`. Its local provider wraps the
-shared `MeterReadingPipeline`; its mock provider returns a clearly labelled,
-fictional sample for UI-only demonstrations.
+The live Smart Scan uses only trained-model inference through the shared
+`MeterReadingPipeline` (`LocalPredictionClient`) or the existing HTTP inference
+API (`HTTPPredictionClient`). A mock prediction provider is not present in the
+runtime package. If a checkpoint or API is unavailable, Smart Scan reports that
+state and does not create a reading. The former fixed-value preview path was
+removed from the Streamlit router.
 
 ## CNN selection and offline loading
 
@@ -52,9 +55,10 @@ be cropped to the five wheels. Start the service and point Streamlit at it with
 PowerShell:
 
 ```powershell
-uv run python -m src.inference.api --host 127.0.0.1 --port 8000
+$env:UV_PROJECT_ENVIRONMENT = ".venv-clean"
+.\.venv-clean\Scripts\python.exe -m src.inference.api --host 127.0.0.1 --port 8000
 $env:HYDROZERO_API_URL = "http://127.0.0.1:8000"
-uv run streamlit run app/streamlit_app.py
+.\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
 
 When `HYDROZERO_API_URL` is set, Streamlit uses `HTTPPredictionClient` and
@@ -66,6 +70,6 @@ The API is a local development service with no authentication or TLS. It is
 not configured as a public production endpoint; production hosting still needs
 an HTTPS reverse proxy, access control, and deployment-level concurrency limits.
 
-The mock result (`00427`) is illustrative only. It must not be used for model
-evaluation, reported as an actual meter reading, or presented as measured
-confidence.
+Automated tests may use isolated fake HTTP responses to verify the existing API
+contract. Those fixtures remain inside the test suite and are never selected by
+the running application.

@@ -11,14 +11,15 @@ Durée visée : 8 à 10 minutes, dont environ 2 minutes de démonstration.
 - Démarrer le service dans un premier terminal :
 
   ```powershell
-  uv run python -m src.inference.api --host 127.0.0.1 --port 8000
+  $env:UV_PROJECT_ENVIRONMENT = ".venv-clean"
+  .\.venv-clean\Scripts\python.exe -m src.inference.api --host 127.0.0.1 --port 8000
   ```
 
 - Dans un second terminal, connecter l’interface au service réel et démarrer Streamlit :
 
   ```powershell
   $env:HYDROZERO_API_URL = "http://127.0.0.1:8000"
-  uv run streamlit run app/streamlit_app.py
+  .\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py
   ```
 
 - Ouvrir `http://localhost:8501`. Choisir le modèle « CNN multi-head (ResNet18, 40 epochs) » (ID API : `cnn_multihead_strong_aspect_40ep`) et téléverser `train889.jpg`.

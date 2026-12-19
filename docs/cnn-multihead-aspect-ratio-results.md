@@ -33,9 +33,12 @@ All **42 unit tests passed** in the local environment.
 
 ## Checkpoint installation for teammates
 
-Obtain `cnn_multihead_strong_aspect_40ep.pt` from the team's shared model-artifact storage
-(currently `HydroZero-runs/cnn_multihead_strong_aspect_40ep.pt`). Place it at this exact
-repository-relative path:
+Obtain `cnn_multihead_strong_aspect_40ep.pt` from the team's approved shared model-artifact
+storage, when the team owner has uploaded it and confirmed teammate access. A historical
+Colab output records a copy under `HydroZero-runs/`, but the current shared Drive location
+and permissions have not been verified. See [CNN model handover](cnn-model-handover.md)
+for the current availability check and upload/verification procedure. Place the file at
+this exact repository-relative path:
 
 ```text
 models/cnn_multihead_strong_aspect_40ep.pt
@@ -104,15 +107,33 @@ The checkpoint's embedded training config matches the current run configuration 
 from the current YAML's explicit `train.selection_metric` field. The checkpoint records
 the equivalent selection metadata as `postprocessed_exact_match`.
 
+## Homepage validation evolution provenance
+
+The homepage chart summarizes four recorded validation exact-match checkpoints. The first
+three values and selected epochs below are transcribed from the Colab epoch outputs supplied
+by the project owner; their raw Colab logs are not stored in this repository. No loss curve,
+training duration, or additional metric is inferred from those summaries.
+
+| Version | Input size (height × width) | Epoch limit | Selected epoch | Validation exact match | Evidence |
+| --- | ---: | ---: | ---: | ---: | --- |
+| V1 | 32 × 160 | 15 | 13 | 34.40% | Colab epoch output supplied by project owner |
+| V2 | 32 × 160 | 25 | 21 | 47.20% | Colab epoch output supplied by project owner |
+| V3 | 48 × 160 | 25 | 23 | 64.11% | Colab epoch output supplied by project owner |
+| V4 | 48 × 160 | 40 maximum | 37 | 79.88% | Full local validation reproduction documented above |
+
+These are validation results. The separately reported 93.50% official test exact match and
+98.58% digit accuracy came from the earlier Colab test evaluation and were not used for
+checkpoint selection or subsequent tuning.
+
 ## Environment notes and remaining limitations
 
-The local verification used Python 3.11.9 and CPU PyTorch. The repository's `.python-version`
-currently says 3.14.5, while the existing `.venv` uses 3.11.9 and has
-`include-system-site-packages = true`. Do not replace the working environment until a
-separate clean environment has been verified. Recommended reproducibility approach:
-create a separate Python 3.11.9 environment with system packages disabled, install from the
-repository's `uv.lock`, then confirm `pip check`, all unit tests, checkpoint loading, and
-CPU inference before adopting it.
+The local verification used an isolated uv-managed Python 3.11.9 environment and CPU PyTorch.
+`.python-version` selects Python 3.11. A real locked installation succeeded in `.venv-clean`,
+`uv pip check` reported zero conflicts across 181 packages, and all 196 tests passed there.
+The legacy `.venv` directory points to a Windows Store execution alias and inherits system
+packages; it is not the verified environment. The `uv.lock` check and offline inference on
+validation image `train889.jpg` passed in the clean environment. Python 3.10, other operating
+systems, and GPU/CUDA execution were not verified.
 
 The current environment audit found these issues:
 
@@ -128,13 +149,12 @@ The current environment audit found these issues:
 - ONNX and ONNX Runtime are not installed. They are not needed for PyTorch inference, but
   ONNX export/runtime workflows are unavailable in this environment.
 
-The run YAML sets `model.pretrained: true`. On a fresh machine without cached ResNet18
-pretrained weights, constructing the reader may try to contact the model hub before loading
-the fine-tuned checkpoint. The checkpoint contains the trained model parameters, so this
-initial download is unnecessary, but removing that dependency is a separate deployment
-change and has not been implemented in this documentation-only update. The successful
-pipeline smoke test skipped that fetch within its verification process; it did not change
-the project's inference code or training behavior.
+The run YAML retains `model.pretrained: true` for training initialization. When the trained
+checkpoint is present, `src.models.factory.build_reader(..., checkpoint_loaded=True)` turns
+off pretrained weight loading while preserving the configured ImageNet input normalization.
+The local CPU smoke test loaded the saved checkpoint and inferred a validation image without
+fetching pretrained weights or contacting the model hub. A clean locked install was verified
+in this checkout; a separate fresh-clone installation was not tested.
 
 ## Reproduction record
 
