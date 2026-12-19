@@ -9,7 +9,7 @@ five 10-class digit heads and expects a cropped display image resized to 48 × 1
 | Item | Verified value |
 | --- | --- |
 | Checkpoint filename | `cnn_multihead_strong_aspect_40ep.pt` |
-| Local path | `models/cnn_multihead_strong_aspect_40ep.pt` |
+| Repository path | `models/cnn_multihead_strong_aspect_40ep.pt` |
 | File size | 44,897,987 bytes (about 42.82 MiB) |
 | Matching configuration | `configs/cnn_multihead_strong_aspect_40ep.yaml` |
 | Configuration input size | `[48, 160]` |
@@ -23,9 +23,11 @@ five 10-class digit heads and expects a cropped display image resized to 48 × 1
 The SHA-256 and size were checked against the local file on 2026-12-19. The checkpoint's
 embedded configuration reports the same ResNet18, five digits, ten classes, and 48 x 160
 input. The embedded validation exact match is `0.7988095238`; the stored `epoch: 36` is
-zero-based, so the selected human-facing epoch is 37. The configuration file is tracked in
-Git. The `.pt` checkpoint is intentionally excluded by `.gitignore` and must be distributed
-as a model artifact.
+zero-based, so the selected human-facing epoch is 37. The canonical configuration is
+tracked in Git. The exact frozen `.pt` file was published on the feature branch in commit
+[`b8bd8a4`](https://github.com/ED-DAMI/HydroZero/commit/b8bd8a478e50fb31bf1824e2c7f17e2f5bba93f9)
+and merged into `develop` by PR #47 on 2026-12-19. Its SHA-256 was verified before
+staging and the file was not modified.
 
 ### Runtime requirements
 
@@ -48,26 +50,29 @@ stronger reader and aspect-preserving run (`80a0e43`, `b0b4079`), CNN checkpoint
 (`7aa05e5`), and checkpoint-aware inference/API work (`0c98e47`). Its source, configs,
 tests, and report are tracked on `develop`.
 - PR [#45](https://github.com/ED-DAMI/HydroZero/pull/45), merged as `e0c32b1`, added the
-README and presentation/demo materials. It does not contain the ignored `.pt` checkpoint.
+README and presentation/demo materials. It does not contain the frozen checkpoint.
 - PR [#46](https://github.com/ED-DAMI/HydroZero/pull/46), merged as `67e6c27`, added UI
-review assets. It does not contain the ignored `.pt` checkpoint.
-- The local remote-tracking ref `origin/israe-model-strength` still points to `fc54456`,
-  but a direct `git ls-remote` check found no current remote branch with that name. The
-  stale local tip is already contained in `develop`, which is one commit ahead of it. The
-  current Clear Water feature branch is `feat/israe-clear-water-overview`, with an open
-  draft PR [#47](https://github.com/ED-DAMI/HydroZero/pull/47). Its Smart Scan, lab, and
-  handover additions are available on that branch but have not yet merged to `develop`.
+review assets. It does not contain the frozen checkpoint.
+- The remote branch `israe-model-strength` remains at `fc54456`; at the latest fetch it is
+  an ancestor of `develop`, which is 14 commits ahead. Its existing contribution is already
+  contained in `develop`. The Clear Water feature branch was
+  `feat/israe-clear-water-overview`; PR
+  [#47](https://github.com/ED-DAMI/HydroZero/pull/47) was merged on 2026-12-19 as
+  `143a702`. The remote feature branch was subsequently deleted. Its Smart Scan, lab, and
+  handover additions are now part of `develop`.
 
-Git has no object for `models/cnn_multihead_strong_aspect_40ep.pt` in the inspected local
-and remote refs. Team members can fetch the source and tests, but they still need the
-verified checkpoint artifact through approved shared storage.
+The checkpoint is available as an ordinary Git blob on `develop`; team members with
+repository read access can retrieve it from the default project history. The repository's
+existing CRNN checkpoints are also ordinary Git blobs, and this 44,897,987-byte file is
+below GitHub's 50 MiB warning threshold. The repository does not currently use Git LFS for
+model files.
 
 ### Direct GitHub source paths
 
-These links identify the actual source and tests available to teammates; they do not include
-the ignored checkpoint file.
+These links identify the actual source, tests, report, and published checkpoint available
+to teammates.
 
-**Already merged into `develop`:**
+**Available on `develop` (including the changes merged by PR #47):**
 
 - [CNN multi-head ResNet18 architecture](https://github.com/ED-DAMI/HydroZero/blob/develop/src/models/cnn_multihead.py)
 - [Model factory and checkpoint loading](https://github.com/ED-DAMI/HydroZero/blob/develop/src/models/factory.py)
@@ -77,54 +82,42 @@ the ignored checkpoint file.
 - [CNN architecture tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_cnn_multihead.py)
 - [Inference pipeline tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_inference_pipeline.py)
 - [Verified CNN experiment report](https://github.com/ED-DAMI/HydroZero/blob/develop/docs/cnn-multihead-aspect-ratio-results.md)
+- [Frozen epoch-37 checkpoint](https://github.com/ED-DAMI/HydroZero/blob/develop/models/cnn_multihead_strong_aspect_40ep.pt)
+- [This handover guide](https://github.com/ED-DAMI/HydroZero/blob/develop/docs/cnn-model-handover.md)
+- [Smart Scan tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_smart_scan.py)
+- [Laboratory model tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_laboratory_models.py)
+- [Clear Water frontend sources](https://github.com/ED-DAMI/HydroZero/tree/develop/app/ui)
 
-**Available on draft PR #47, not yet on `develop`:**
+PR #47 is merged; its merge commit is `143a702`. These source links use `develop`, which
+now contains the checkpoint and related feature work.
 
-- [This handover guide](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/docs/cnn-model-handover.md)
-- [Smart Scan tests](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/tests/test_smart_scan.py)
-- [Laboratory model tests](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/tests/test_laboratory_models.py)
-- [Clear Water frontend sources](https://github.com/ED-DAMI/HydroZero/tree/feat/israe-clear-water-overview/app/ui)
-
-The feature branch and PR #47 were verified open as a draft, targeting `develop`. The PR
-head is the authoritative current revision; this document intentionally does not hard-code
-a branch-tip hash that becomes stale when the handover is updated.
 ## Team distribution status
 
-The connected Google Drive search found no current result for the exact checkpoint name,
-the aspect-ratio checkpoint stem, or the historical `HydroZero-runs` folder name. An older
-Colab transcript records a copy to
-`/content/drive/MyDrive/HydroZero-runs/cnn_multihead_strong_aspect_40ep.pt`, but that is
-historical evidence only: the file and team permissions could not be verified in the
-currently accessible Drive. Do not treat the historical path as a confirmed team download
-location.
+A connected Google Drive search found no current result for this checkpoint name, its
+aspect-ratio stem, or the historical `HydroZero-runs` folder. An older Colab transcript
+mentions a Drive copy, but the file and team permissions could not be verified there.
+The verified distribution location is now `develop`, following the merge of PR #47.
 
-To share the verified artifact, an owner with access to the team's approved Drive should:
-
-1. Create or use the team-restricted `HydroZero-runs` folder.
-2. Upload `models/cnn_multihead_strong_aspect_40ep.pt` without renaming it.
-3. Share the file or folder with the project team using the team's normal restricted access.
-4. Verify that a teammate can open/download the file, then send the Drive link and record it
-   in the team artifact index. Do not enable public link access unless the team explicitly
-   approves it.
-5. Have each recipient compare the SHA-256 below before loading the file.
-
-PowerShell verification after downloading:
+A teammate with repository read access can retrieve only the checkpoint without merging:
 
 ```powershell
-New-Item -ItemType Directory -Force models | Out-Null
-Copy-Item "<downloaded-file>" "models\cnn_multihead_strong_aspect_40ep.pt"
+git fetch origin develop
+git checkout origin/develop -- models/cnn_multihead_strong_aspect_40ep.pt
 (Get-FileHash "models\cnn_multihead_strong_aspect_40ep.pt" -Algorithm SHA256).Hash
 ```
 
-Expected hash:
+Expected SHA-256:
 
 ```text
 875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222
 ```
 
-The checkpoint is about 43 MiB and is not committed to Git or attached to this branch's
-pull request. The repository's trained-weight ignore rule is intentional; do not use
-`git add -f` to bypass it.
+The file is 44,897,987 bytes and is stored as an ordinary Git blob, consistent with the
+repository's existing CRNN checkpoint convention. The project does not use Git LFS. The
+broad ignore rule for `models/cnn_*.pt` remains; `.gitignore` has one narrow exception for
+this exact frozen file. No intermediate CNN checkpoints were added. If the team prefers
+Drive storage later, an authorized owner can upload this same verified file and separately
+confirm teammate access.
 
 ## Input and preprocessing
 
@@ -269,7 +262,7 @@ existing screenshots remain historical Phase 1 review artifacts.
 | Matching YAML configuration | Tracked in Git and present on `develop` |
 | Training, architecture, preprocessing, evaluation source | Tracked in Git and present on `develop` |
 | Automated model and inference tests | Tracked in Git and present on `develop` |
-| Frozen 40-epoch checkpoint | Present locally; ignored by Git; shared Drive location/team permission not verified |
+| Frozen 40-epoch checkpoint | Tracked on `develop` via merged PR #47; remote blob SHA-256 verified |
 | Older generic `models/cnn_multihead.pt` | Present locally and ignored; epoch 3 / 32 x 160; not the frozen model |
 | Legacy `models/cnn_multihead_strong_aspect_40ep.yaml` copy | Present locally and ignored; differs from the canonical tracked YAML; do not use as the handover config |
 | Full V4 validation prediction CSV | Not found locally or in connected Drive; do not recreate as part of this handover |
