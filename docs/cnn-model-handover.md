@@ -265,7 +265,8 @@ existing screenshots remain historical Phase 1 review artifacts.
 | Frozen 40-epoch checkpoint | Tracked on `develop` via merged PR #47; remote blob SHA-256 verified |
 | Older generic `models/cnn_multihead.pt` | Present locally and ignored; epoch 3 / 32 x 160; not the frozen model |
 | Legacy `models/cnn_multihead_strong_aspect_40ep.yaml` copy | Present locally and ignored; differs from the canonical tracked YAML; do not use as the handover config |
-| Full V4 validation prediction CSV | Not found locally or in connected Drive; do not recreate as part of this handover |
+| Original V4 Colab validation prediction CSV | Not found locally or in connected Drive; it remains unavailable |
+| Reproduced V4 validation predictions | Newly generated on the dedicated CNN contribution branch at `experiments/cnn_multihead_v4/predictions_validation.csv`; this is not the missing original Colab export |
 | Raw logs for the exact V1/V2/V3 chart runs | Unavailable; the 34.40%, 47.20%, and 64.11% summaries remain in the experiment report from supplied outputs |
 | Earlier local TensorBoard runs | Ignored under `experiments/`; a different 15-epoch run peaks at 34.17% in epoch 12, and another at 33.75% in epoch 15; these do not reproduce the chart V1 run |
 | Older validation predictions | Ignored CSVs for `cnn_multihead`, `cnn_lr1e3`, and `cnn_lr3e4` exist locally; they are not V4 artifacts |
@@ -274,3 +275,24 @@ existing screenshots remain historical Phase 1 review artifacts.
 
 Do not retrain the frozen model, alter the split files, or rerun/tune on the official test
 split to recreate missing artifacts.
+
+## Dedicated CNN contribution branch
+
+The model-specific scientific record and a new reproducibility evaluation are organized in
+[`experiments/cnn_multihead_v4/`](https://github.com/ED-DAMI/HydroZero/tree/feat/israe-cnn-multihead/experiments/cnn_multihead_v4)
+on the dedicated branch `feat/israe-cnn-multihead`. The directory includes the validation
+predictions with raw and postprocessed readings, per-digit softmax scores, metrics, a
+manifest with source hashes, the historical experiment summary, and figures derived from
+the recorded results or the reproduced validation run. It does not duplicate the checkpoint
+or annotation CSV.
+
+The reproduced CPU validation metrics are 79.88095% exact match, 94.86905% digit accuracy,
+5.05952% CER, and 86.30952% fifth-digit accuracy on all 1,680 validation images. These
+round to the historical recorded results. The official test score remains the previously
+recorded Colab result and was not re-evaluated.
+
+Difficulty analysis reads Asmae's `notebooks/data/tags.csv` from branch commit
+`87ff44ec646f0b61ba38bfc90a695c83f6526d0c` as a pinned Git object. The validation join
+matched all 1,680 filenames with exact label equality. It leaves 1,580 blank `half_digit`
+annotations unknown; those rows are excluded from both positive and negative subgroup
+metrics. The annotations themselves were not copied or modified.
