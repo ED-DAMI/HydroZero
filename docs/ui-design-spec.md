@@ -7,6 +7,11 @@
 
 ## 1. Product goal
 
+> **Superseded historical specification.** This document predates the Clear Water UI and
+> the mandatory real-data policy. Its sample readings and preview figures are not project
+> results and must not be copied into the running application. Current UI behavior is defined
+> by `app/ui/` and the verified experiment records in `docs/cnn-multihead-aspect-ratio-results.md`.
+
 Help an operator read a five-digit water meter quickly while making uncertainty visible and correction easy. The interface must never present a weak or missing model result as a confirmed reading. The meter value is a string, so leading zeros are always preserved (for example, `00427`).
 
 The design differentiator is a **review-first reading experience**: show which digit positions need attention, let the operator correct the proposed value, and keep the original prediction visible for traceability. Confidence is a model signal, not a promise of correctness.

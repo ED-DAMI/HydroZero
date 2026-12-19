@@ -55,9 +55,10 @@ be cropped to the five wheels. Start the service and point Streamlit at it with
 PowerShell:
 
 ```powershell
-uv run python -m src.inference.api --host 127.0.0.1 --port 8000
+$env:UV_PROJECT_ENVIRONMENT = ".venv-clean"
+.\.venv-clean\Scripts\python.exe -m src.inference.api --host 127.0.0.1 --port 8000
 $env:HYDROZERO_API_URL = "http://127.0.0.1:8000"
-uv run streamlit run app/streamlit_app.py
+.\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
 
 When `HYDROZERO_API_URL` is set, Streamlit uses `HTTPPredictionClient` and

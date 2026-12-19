@@ -59,12 +59,12 @@
 
 Les statuts ci-dessous reflètent les preuves consignées dans ce dépôt. Les extensions non testées restent ⬜.
 
-### État vérifié au 18 décembre 2026
+### État vérifié au 19 décembre 2026
 
 - **Lecteur retenu pour la démonstration :** ResNet18 avec cinq têtes de classification, entraîné sur des recadrages de cinq roues. Le modèle redimensionne l'entrée en `48×160` et préserve les zéros initiaux sous forme de chaîne.
 - **Validation locale :** 1 680 images ; exact match **79,88 %**, exactitude par chiffre **94,87 %**, CER **5,06 %**. Le meilleur checkpoint est l'époque 37 sur 40.
 - **Test officiel :** exact match **93,50 %**, exactitude par chiffre **98,58 %**, CER **1,38 %**, résultats obtenus sur Colab et consignés par l'équipe ; ils n'ont pas été recalculés dans la vérification locale décrite ici.
-- **Vérifications logicielles :** 149 tests passent localement (un avertissement de dépréciation Starlette) ; Ruff lint et format ont passé pour les changements API CNN de la PR #44. Le parcours local HTTP a prédit `00029` pour l'exemple de validation `train889.jpg` et a rejeté une image invalide.
+- **Vérifications logicielles :** 196 tests passent dans l'environnement Python 3.11.9 isolé ; `pip check` ne signale aucun conflit. Ruff ciblé passe pour l'application, tandis que Ruff global signale 122 points existants à examiner. Le parcours local HTTP et le pipeline hors ligne ont prédit `00029` pour l'exemple de validation `train889.jpg`.
 - **Artefact local (non versionné) :** `models/cnn_multihead_strong_aspect_40ep.pt`, SHA-256 `875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`.
 - **Limites :** l'image doit être recadrée sur les cinq roues ; le détecteur n'est pas disponible. Les scores de confiance sont non calibrés. L'API HTTP est destinée au développement local, sans authentification ni TLS.
 
@@ -636,8 +636,8 @@ de servir uniquement le ResNet18 vérifié.
 
 ## 13. Application de démonstration
 
-```bash
-uv run streamlit run app/streamlit_app.py
+```powershell
+.\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
 
 ### Fonctionnalités disponibles et limites
@@ -654,9 +654,11 @@ uv run streamlit run app/streamlit_app.py
 | Localiser automatiquement le cadran d'une photo entière | P2 (E3) | ⬜ |
 
 Le lecteur CNN présenté ici doit recevoir une image **déjà recadrée sur les
-cinq roues**. Si un checkpoint manque, l'application indique que le modèle est
-indisponible. L'aperçu fictif intégré à l'interface est étiqueté comme tel et
-ne produit aucune mesure de performance.
+cinq roues**. Si aucun checkpoint ou service d'inférence n'est disponible,
+l'application indique cette indisponibilité et n'invente aucune prédiction.
+Le compteur de la page d'accueil affiche un exemple d'inférence enregistré sur
+validation (`train889.jpg`, vérité terrain et prédiction `00029`), avec son modèle et
+son checkpoint identifiés dans le texte alternatif ; ce n'est pas une nouvelle inférence.
 
 ### Parcours de démonstration
 
@@ -712,11 +714,34 @@ Depuis un clone propre :
 ```powershell
 git clone https://github.com/ED-DAMI/HydroZero.git
 cd HydroZero
-uv sync --group dev
-uv run python --version
+$env:UV_PYTHON_INSTALL_DIR = "$PWD\.uv-python"
+$env:UV_PROJECT_ENVIRONMENT = ".venv-clean"
+uv python install 3.11
+uv sync --python 3.11 --locked --group dev
+uv pip check --python .venv-clean\Scripts\python.exe
+uv run --python 3.11 python -m pytest -q
 ```
 
-Pour utiliser un environnement existant, vérifiez d'abord son interpréteur Python ; créez un environnement séparé si `.venv` utilise une autre version. Les données brutes et le checkpoint CNN 40 époques ne sont pas inclus dans Git.
+Dans chaque nouveau terminal PowerShell, sélectionnez à nouveau l'environnement avant toute
+commande `uv run` ou `uv sync` :
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = ".venv-clean"
+```
+
+Utilisez `.venv-clean` pour éviter qu'uv sélectionne un ancien `.venv` local. Le lancement
+Streamlit direct depuis la racine du dépôt est
+`.\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py`.
+Les données brutes et le checkpoint CNN 40 époques ne sont pas inclus dans Git.
+
+Pour macOS/Linux, sélectionnez le même environnement avant de synchroniser :
+
+```bash
+export UV_PROJECT_ENVIRONMENT=.venv-clean
+uv python install 3.11
+uv sync --python 3.11 --locked --group dev
+uv pip check --python .venv-clean/bin/python
+```
 Le dépôt contient deux anciens checkpoints CRNN et l’artefact expérimental
 `experiments/wheel_cnn.pt` ; ne pas ajouter de nouveaux poids.
 
@@ -729,13 +754,15 @@ data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/train/5-
 data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/train/5-digit_train_rec_label_CSV.csv
 data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/test/5-digit_test_img/
 data/raw/Word-Wheel_Water_Meter_Dataset/recognition/recognition_5-digit/test/5-digit_test_rec_label_CSV.csv
-data/raw/revised_recognition_5-digit_train_label/5-digit_train_rec_label_CSV.csv
+data/raw/revisions/2026-12-04/5-digit_train_rec_label_CSV.csv
 ```
 
-Créer les splits train/validation à partir du train officiel ; le test officiel reste inchangé :
+Dans ce checkout, les splits déjà présents sont conservés. Le générateur cherche encore le
+patch à l'ancien chemin `data/raw/revised_recognition_5-digit_train_label/`; sa résolution
+vers le dossier `revisions/2026-12-04/` reste à corriger avant toute régénération. Ne pas
+regénérer les splits existants pendant cette correction. Vérifier les fichiers en lecture seule :
 
 ```powershell
-uv run python -m src.data.splits --raw data/raw --out data/splits --seed 42
 uv run python -m src.data.splits --out data/splits --verify
 ```
 
@@ -745,7 +772,7 @@ uv run python -m src.data.splits --out data/splits --verify
 
 ## 16. Utilisation
 
-Les commandes sont lancées depuis la racine du dépôt avec `python -m`; il n'y a pas de CLI installée nommée `hydrozero`.
+Les commandes sont lancées depuis la racine du dépôt avec `python -m`; il n'y a pas de CLI installée nommée `hydrozero`. Dans chaque terminal PowerShell, réappliquer `$env:UV_PROJECT_ENVIRONMENT = ".venv-clean"` avant toute commande `uv` afin de ne pas sélectionner l'ancien environnement local.
 
 ### Entraîner le CNN
 
@@ -778,17 +805,17 @@ L'image doit cadrer les cinq roues. L'index est rendu sous forme d'une chaîne d
 Terminal 1 — démarrer le serveur HTTP local :
 
 ```powershell
-uv run python -m src.inference.api --host 127.0.0.1 --port 8000
+.\.venv-clean\Scripts\python.exe -m src.inference.api --host 127.0.0.1 --port 8000
 ```
 
 Terminal 2 — relier Streamlit à l'API puis lancer l'interface :
 
 ```powershell
 $env:HYDROZERO_API_URL = "http://127.0.0.1:8000"
-uv run streamlit run app/streamlit_app.py
+.\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
 
-L'API fournit `GET /health`, `GET /models` et `POST /predict` (multipart `file` + `model`). Sans `HYDROZERO_API_URL`, Streamlit utilise le pipeline Python local. L'aperçu fictif est réservé à la démonstration de l'interface et ne représente pas un résultat du modèle.
+L'API fournit `GET /health`, `GET /models` et `POST /predict` (multipart `file` + `model`). Sans `HYDROZERO_API_URL`, Streamlit utilise le pipeline Python local. Si le pipeline et les checkpoints locaux sont indisponibles, l'interface affiche un état d'indisponibilité au lieu d'une réponse simulée.
 
 ### Qualité
 
@@ -798,7 +825,7 @@ uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
 ```
 
-`--no-sync` utilise l'environnement déjà installé sans le modifier. Sur une nouvelle installation, exécuter d'abord `uv sync --group dev`.
+`--no-sync` utilise l'environnement déjà installé sans le modifier. Sur une nouvelle installation, exécuter d'abord `uv sync --locked --group dev`.
 
 ---
 <a id="tests"></a>
@@ -817,8 +844,10 @@ uv run --no-sync ruff format --check .
 uv run --no-sync python -m pytest -q
 ```
 
-La dernière exécution locale après synchronisation de `develop` a passé
-**149 tests** (un avertissement Starlette concernant un alias AnyIO déprécié).
+La dernière exécution complète du 19 décembre 2026 a passé **196 tests** dans
+`.venv-clean` après installation verrouillée. `uv pip check` a vérifié 181 paquets sans
+conflit. Un test antérieur dans l'ancien environnement n'est pas la preuve de cette
+installation isolée.
 Les tests couvrent notamment le format cinq chiffres, lecteurs et chargement de
 checkpoint, métriques et
 statistiques, cohérence des roues, splits officiels, clients de prédiction,
