@@ -1,0 +1,124 @@
+{
+  "created_at_utc": "2026-12-19T19:58:15+00:00",
+  "evaluation_kind": "newly reproduced validation evaluation; not the missing original Colab prediction export",
+  "official_test_evaluated": false,
+  "training_or_tuning_performed": false,
+  "command": "PowerShell: .\\.venv-clean\\Scripts\\python.exe experiments\\cnn_multihead_v4\\reproduce_validation.py --config configs\\cnn_multihead_strong_aspect_40ep.yaml --weights models\\cnn_multihead_strong_aspect_40ep.pt --validation-csv data\\splits\\val.csv --out experiments\\cnn_multihead_v4",
+  "runtime_environment_flags": {
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "NO_ALBUMENTATIONS_UPDATE": "1"
+  },
+  "validation_split": {
+    "path": "data/splits/val.csv",
+    "rows": 1680,
+    "sha256_raw_bytes": "9498ecf3e619ceb841b7ec079e6e39998cf611a8fa6134863e699aa60cc8c81b",
+    "sha256_line_ending_normalized_from_existing_manifest": "ec10bc1e2fdf25810042c4b4d9b25bf754e3465489300cd38f37759960b27967"
+  },
+  "checkpoint": {
+    "path": "models/cnn_multihead_strong_aspect_40ep.pt",
+    "size_bytes": 44897987,
+    "sha256": "875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222",
+    "embedded_epoch_zero_based": 36,
+    "selected_epoch_one_based": 37,
+    "embedded_validation_exact_match": 0.7988095238095239,
+    "selection_metric": "postprocessed_exact_match",
+    "architecture": "ResNet18 CNN multi-head, 5 independent 10-class digit heads",
+    "input_size_height_width": [
+      48,
+      160
+    ]
+  },
+  "configuration": {
+    "path": "configs/cnn_multihead_strong_aspect_40ep.yaml",
+    "sha256": "2c552846fb66cf57792161f36dc00640bc64510561530262943641a28a7ce926"
+  },
+  "annotations": {
+    "source_type": "read-only Git object",
+    "repository_ref": "87ff44ec646f0b61ba38bfc90a695c83f6526d0c",
+    "path": "notebooks/data/tags.csv",
+    "sha256": "149e446b007f2c0cd589c0f91db5a75d7946a99f0f3ec1dde3efc4ac30e875fd",
+    "join_keys": [
+      "split=val",
+      "filename",
+      "exact label equality"
+    ],
+    "matched_rows": 1680,
+    "mismatched_labels": 0,
+    "unknown_half_digit_rows": 1580,
+    "overlapping_tags_are_independent": true
+  },
+  "preprocessing_and_inference": {
+    "implementation": "src.data.dataset.MeterDataset + src.data.augmentations.eval_augmentations + src.models.factory.build_reader",
+    "postprocessing": "src.postprocessing.consistency.apply_rollover_consistency",
+    "device": "cpu",
+    "batch_size": 64
+  },
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "torch": "2.15.0+cpu",
+    "cuda_available": false,
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2",
+    "opencv": "5.1.0"
+  },
+  "results": {
+    "exact_match": 0.7988095238095239,
+    "digit_accuracy": 0.9486904761904762,
+    "cer": 0.050595238095238096,
+    "per_position_accuracy": [
+      0.9863095238095239,
+      0.9648809523809524,
+      0.9761904761904762,
+      0.9529761904761904,
+      0.8630952380952381
+    ],
+    "final_digit_accuracy": 0.8630952380952381,
+    "off_by_one": 0.04642857142857143,
+    "invalid_format_rate": 0.0
+  },
+  "recorded_official_test": {
+    "sample_count": 2000,
+    "exact_match": 0.935,
+    "digit_accuracy": 0.9858,
+    "source": "previously recorded Colab result; not evaluated in this reproduction"
+  },
+  "recorded_historical_comparison": {
+    "exact_match_difference_percentage_points": 0.0009523809523903637,
+    "matches_recorded_after_rounding_to_2dp": true
+  },
+  "reproduction_script": {
+    "path": "experiments/cnn_multihead_v4/reproduce_validation.py",
+    "sha256": "92bfef959e98abd43d2233e2219f85827e7fdc3182500a84950184aed552f64b"
+  },
+  "generated_artifacts": {
+    "architecture_cnn.mmd": "2289172646eb8d0e0e0b5aec9aa34d3b76ae78d185a02c8d2d00cbb2408f8632",
+    "architecture_cnn.png": "5039151d9acb4efd48b96a7c239030cb7f9a3997e7395e93f23556512d568af2",
+    "architecture_cnn.svg": "21bb9dd8f1746d25d693538710e471d7067c04226ae879eee9d2b1691ab134b5",
+    "aspect_ratio_comparison.png": "40ba6c098421ef291c6d313ea5cdec74d675036c9df7a463b7d72ab970aa4826",
+    "aspect_ratio_comparison.svg": "c88c7d426587fc2e02eb76eeccab9b2140fe5335123aa2d3f60347d390ab5b76",
+    "confusion_validation.png": "7ce9a635c53bdf06b12795c053a4e437aed2e648e38e720a9aeeee80a044d1e8",
+    "confusion_validation.svg": "c072eef144acee44a7e5c0fe0e755351f6e5d81b9c72a649d0f7e3bed849886f",
+    "difficulty_analysis_validation.png": "e22822ee2510e0f48163e44b3f939469e5b935515a031554669bad688865a6d9",
+    "difficulty_analysis_validation.svg": "61f68fa6118646b9f56cae87a1751ec00c1e209150017010ea62f6e91926b313",
+    "errors_validation.png": "e0051ad0a77fada8ead2978dfe0d8600d3f39054df23ecddfe0b26e89710126d",
+    "errors_validation.svg": "c7f81db01327a6c81ae73ae04d7e74a59d0daa9c6b94b79761b52fb4e2d34a19",
+    "experiment_summary.csv": "7f11488bb352180a77992d4daa91935e36f13f1dbd2a17183c6b0b70c941333e",
+    "metrics.json": "3b5be42e3d0ce1006e666a92a37b330ee2cdf78cc0d20a04a6f0a89350c22683",
+    "model_evolution.png": "bd73663b7f3b7f92fce9224e2b8225931038dc51b181a4d0328ea3dd71fcb2ae",
+    "model_evolution.svg": "2ec75686371199d96ed2f86d223e6e97b4280e95d2c03246392d941dd2ee1fc9",
+    "precision_position_validation.png": "3acbb7ccec8fee191bc3c176948f430dadb1b2c9d2192c2e3669c8061ecf4579",
+    "precision_position_validation.svg": "f27aeda38c32701f4d0c00cf776b9799743676b98e990cf24abe6c7bcfa1a74e",
+    "predictions_validation.csv": "e021cf010c92eba8fcc73e0f971cdb6071085217d812a319be3775f242b2b1e0",
+    "README.md": "ec210955f22310b3f34b5330d41cf9099d4a696e93d2f60441e9e7cf3660eaba",
+    "reproduce_validation.py": "92bfef959e98abd43d2233e2219f85827e7fdc3182500a84950184aed552f64b"
+  },
+  "prohibited_actions_not_performed": [
+    "training",
+    "fine-tuning",
+    "threshold tuning",
+    "official test evaluation"
+  ]
+}

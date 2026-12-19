@@ -1,0 +1,5 @@
+version,height,width,epoch_budget,selected_epoch,exact_match_pct,evidence,reproduced_v4_exact_match_pct
+V1,32,160,15,13,34.4,recorded summary; V1–V3 raw training logs unavailable,
+V2,32,160,25,21,47.2,recorded summary; V1–V3 raw training logs unavailable,
+V3,48,160,25,23,64.11,recorded summary; V1–V3 raw training logs unavailable,
+V4,48,160,40,37,79.88,recorded summary; V1–V3 raw training logs unavailable,79.8810

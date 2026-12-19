@@ -1,0 +1,333 @@
+{
+  "evaluation_kind": "newly reproduced validation evaluation",
+  "split": "validation",
+  "n_images": 1680,
+  "n_digit_positions": 8400,
+  "postprocessed": {
+    "exact_match": 0.7988095238095239,
+    "digit_accuracy": 0.9486904761904762,
+    "cer": 0.050595238095238096,
+    "per_position_accuracy": [
+      0.9863095238095239,
+      0.9648809523809524,
+      0.9761904761904762,
+      0.9529761904761904,
+      0.8630952380952381
+    ],
+    "final_digit_accuracy": 0.8630952380952381,
+    "off_by_one": 0.04642857142857143,
+    "invalid_format_rate": 0.0
+  },
+  "raw_argmax": {
+    "exact_match": 0.7988095238095239,
+    "digit_accuracy": 0.9486904761904762,
+    "cer": 0.050595238095238096,
+    "per_position_accuracy": [
+      0.9863095238095239,
+      0.9648809523809524,
+      0.9761904761904762,
+      0.9529761904761904,
+      0.8630952380952381
+    ]
+  },
+  "rollover_postprocessing_changed_rows": 0,
+  "difficulty": {
+    "blur": {
+      "tagged_positive": {
+        "n": 175,
+        "exact_match": 0.6914285714285714,
+        "digit_accuracy": 0.9177142857142857,
+        "cer": 0.08
+      },
+      "tagged_negative": {
+        "n": 1505,
+        "exact_match": 0.8112956810631229,
+        "digit_accuracy": 0.9522923588039867,
+        "cer": 0.04717607973421927
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1505,
+        "True": 175
+      }
+    },
+    "low_contrast": {
+      "tagged_positive": {
+        "n": 176,
+        "exact_match": 0.6079545454545454,
+        "digit_accuracy": 0.8988636363636363,
+        "cer": 0.09886363636363636
+      },
+      "tagged_negative": {
+        "n": 1504,
+        "exact_match": 0.8211436170212766,
+        "digit_accuracy": 0.9545212765957447,
+        "cer": 0.0449468085106383
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1504,
+        "True": 176
+      }
+    },
+    "glare": {
+      "tagged_positive": {
+        "n": 63,
+        "exact_match": 0.746031746031746,
+        "digit_accuracy": 0.9301587301587302,
+        "cer": 0.06349206349206349
+      },
+      "tagged_negative": {
+        "n": 1617,
+        "exact_match": 0.8008658008658008,
+        "digit_accuracy": 0.9494124922696351,
+        "cer": 0.05009276437847866
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1617,
+        "True": 63
+      }
+    },
+    "dark": {
+      "tagged_positive": {
+        "n": 72,
+        "exact_match": 0.8333333333333334,
+        "digit_accuracy": 0.9527777777777777,
+        "cer": 0.04722222222222222
+      },
+      "tagged_negative": {
+        "n": 1608,
+        "exact_match": 0.7972636815920398,
+        "digit_accuracy": 0.9485074626865672,
+        "cer": 0.050746268656716415
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1608,
+        "True": 72
+      }
+    },
+    "half_digit": {
+      "tagged_positive": {
+        "n": 59,
+        "exact_match": 0.6779661016949152,
+        "digit_accuracy": 0.9152542372881356,
+        "cer": 0.07796610169491526
+      },
+      "tagged_negative": {
+        "n": 41,
+        "exact_match": 0.8292682926829268,
+        "digit_accuracy": 0.9609756097560975,
+        "cer": 0.03902439024390244
+      },
+      "unknown_count": 1580,
+      "annotation_values": {
+        "": 1580,
+        "True": 59,
+        "False": 41
+      }
+    }
+  },
+  "error_analysis": {
+    "incorrect_readings": 338,
+    "incorrect_digit_positions": 431,
+    "incorrect_digits_by_position": [
+      23,
+      59,
+      40,
+      79,
+      230
+    ],
+    "confusion_matrix_actual_rows_predicted_columns": [
+      [
+        3143,
+        12,
+        4,
+        3,
+        0,
+        0,
+        2,
+        0,
+        0,
+        10
+      ],
+      [
+        38,
+        854,
+        1,
+        6,
+        3,
+        1,
+        2,
+        13,
+        4,
+        1
+      ],
+      [
+        6,
+        4,
+        705,
+        8,
+        5,
+        2,
+        0,
+        3,
+        0,
+        4
+      ],
+      [
+        3,
+        2,
+        4,
+        531,
+        4,
+        14,
+        10,
+        4,
+        12,
+        6
+      ],
+      [
+        5,
+        5,
+        4,
+        4,
+        625,
+        12,
+        1,
+        8,
+        0,
+        2
+      ],
+      [
+        5,
+        2,
+        7,
+        3,
+        8,
+        519,
+        6,
+        1,
+        1,
+        0
+      ],
+      [
+        2,
+        2,
+        1,
+        7,
+        0,
+        3,
+        406,
+        0,
+        7,
+        14
+      ],
+      [
+        1,
+        6,
+        7,
+        2,
+        6,
+        2,
+        9,
+        440,
+        4,
+        6
+      ],
+      [
+        3,
+        2,
+        0,
+        16,
+        0,
+        0,
+        2,
+        9,
+        391,
+        6
+      ],
+      [
+        10,
+        0,
+        1,
+        9,
+        0,
+        0,
+        16,
+        3,
+        10,
+        355
+      ]
+    ],
+    "most_frequent_actual_to_predicted_pairs": [
+      {
+        "actual": "1",
+        "predicted": "0",
+        "count": 38
+      },
+      {
+        "actual": "8",
+        "predicted": "3",
+        "count": 16
+      },
+      {
+        "actual": "9",
+        "predicted": "6",
+        "count": 16
+      },
+      {
+        "actual": "3",
+        "predicted": "5",
+        "count": 14
+      },
+      {
+        "actual": "6",
+        "predicted": "9",
+        "count": 14
+      },
+      {
+        "actual": "1",
+        "predicted": "7",
+        "count": 13
+      },
+      {
+        "actual": "3",
+        "predicted": "8",
+        "count": 12
+      },
+      {
+        "actual": "4",
+        "predicted": "5",
+        "count": 12
+      },
+      {
+        "actual": "0",
+        "predicted": "1",
+        "count": 12
+      },
+      {
+        "actual": "9",
+        "predicted": "0",
+        "count": 10
+      }
+    ]
+  },
+  "recorded_historical_validation": {
+    "exact_match": 0.7988,
+    "exact_match_percent": 79.88,
+    "source": "docs/cnn-multihead-aspect-ratio-results.md (recorded V4 summary)",
+    "official_test_rerun": false
+  },
+  "recorded_official_test": {
+    "sample_count": 2000,
+    "exact_match": 0.935,
+    "digit_accuracy": 0.9858,
+    "source": "previously recorded Colab result; not evaluated in this reproduction"
+  },
+  "comparison": {
+    "exact_match_difference_percentage_points": 0.0009523809523903637,
+    "matches_recorded_after_rounding_to_2dp": true
+  }
+}

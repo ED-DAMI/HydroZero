@@ -1,0 +1,22 @@
+flowchart LR
+    A["RGB meter-display crop<br/>48 × 160"] --> B["ResNet18 backbone<br/>spatial feature map"]
+    B --> C["Adaptive average pooling<br/>output grid: 1 × 5"]
+    C --> H1["Digit head 1<br/>Linear → 10 logits"]
+    C --> H2["Digit head 2<br/>Linear → 10 logits"]
+    C --> H3["Digit head 3<br/>Linear → 10 logits"]
+    C --> H4["Digit head 4<br/>Linear → 10 logits"]
+    C --> H5["Digit head 5<br/>Linear → 10 logits"]
+    H1 --> S["Stacked logits<br/>batch × 5 × 10"]
+    H2 --> S
+    H3 --> S
+    H4 --> S
+    H5 --> S
+    S --> P["Per-position softmax and argmax<br/>raw five-character reading"]
+    P --> R["Rollover consistency<br/>final reading"]
+
+    classDef input fill:#D6ECF7,stroke:#2D8EAE,color:#0A2E3A
+    classDef head fill:#D3EFE3,stroke:#3BA77A,color:#0A2E3A
+    classDef output fill:#FFFFFF,stroke:#0D7C8F,color:#0A2E3A
+    class A,B,C input
+    class H1,H2,H3,H4,H5 head
+    class S,P,R output
