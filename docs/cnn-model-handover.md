@@ -54,13 +54,40 @@ review assets. It does not contain the ignored `.pt` checkpoint.
 - The local remote-tracking ref `origin/israe-model-strength` still points to `fc54456`,
   but a direct `git ls-remote` check found no current remote branch with that name. The
   stale local tip is already contained in `develop`, which is one commit ahead of it. The
-  current Clear Water feature branch is `feat/israe-clear-water-overview`, with pushed tip
-  `b7f6d95` and open draft PR [#47](https://github.com/ED-DAMI/HydroZero/pull/47). Its Smart
-  Scan and lab tests are on that feature branch but have not yet merged to `develop`.
+  current Clear Water feature branch is `feat/israe-clear-water-overview`, with an open
+  draft PR [#47](https://github.com/ED-DAMI/HydroZero/pull/47). Its Smart Scan, lab, and
+  handover additions are available on that branch but have not yet merged to `develop`.
 
 Git has no object for `models/cnn_multihead_strong_aspect_40ep.pt` in the inspected local
 and remote refs. Team members can fetch the source and tests, but they still need the
 verified checkpoint artifact through approved shared storage.
+
+### Direct GitHub source paths
+
+These links identify the actual source and tests available to teammates; they do not include
+the ignored checkpoint file.
+
+**Already merged into `develop`:**
+
+- [CNN multi-head ResNet18 architecture](https://github.com/ED-DAMI/HydroZero/blob/develop/src/models/cnn_multihead.py)
+- [Model factory and checkpoint loading](https://github.com/ED-DAMI/HydroZero/blob/develop/src/models/factory.py)
+- [Training implementation](https://github.com/ED-DAMI/HydroZero/blob/develop/src/training/train.py)
+- [Evaluation implementation](https://github.com/ED-DAMI/HydroZero/blob/develop/src/evaluation/evaluate.py)
+- [Aspect-preserving 40-epoch configuration](https://github.com/ED-DAMI/HydroZero/blob/develop/configs/cnn_multihead_strong_aspect_40ep.yaml)
+- [CNN architecture tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_cnn_multihead.py)
+- [Inference pipeline tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_inference_pipeline.py)
+- [Verified CNN experiment report](https://github.com/ED-DAMI/HydroZero/blob/develop/docs/cnn-multihead-aspect-ratio-results.md)
+
+**Available on draft PR #47, not yet on `develop`:**
+
+- [This handover guide](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/docs/cnn-model-handover.md)
+- [Smart Scan tests](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/tests/test_smart_scan.py)
+- [Laboratory model tests](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/tests/test_laboratory_models.py)
+- [Clear Water frontend sources](https://github.com/ED-DAMI/HydroZero/tree/feat/israe-clear-water-overview/app/ui)
+
+The feature branch and PR #47 were verified open as a draft, targeting `develop`. The PR
+head is the authoritative current revision; this document intentionally does not hard-code
+a branch-tip hash that becomes stale when the handover is updated.
 ## Team distribution status
 
 The connected Google Drive search found no current result for the exact checkpoint name,
