@@ -2,9 +2,11 @@
 
 ## Frozen model identity
 
-The frozen five-digit reader is a CNN multi-head model with a ResNet18 backbone. It has
-five 10-class digit heads and expects a cropped display image resized to 48 × 160 pixels
-(height × width). It does not detect or crop a complete water meter.
+The scientific display name is **CNN Multi-head ResNet18 (V4)**. V4 is an internal
+experiment version, not a new standardized CNN architecture. “Aspect-Preserving” refers
+to the later input-geometry improvement. The frozen reader has a ResNet18 backbone and
+five independent 10-class digit heads; it expects a cropped display image resized to
+48 × 160 pixels (height × width). It does not detect or crop a complete water meter.
 
 | Item | Verified value |
 | --- | --- |
@@ -90,6 +92,22 @@ to teammates.
 
 PR #47 is merged; its merge commit is `143a702`. These source links use `develop`, which
 now contains the checkpoint and related feature work.
+
+## Reproduced scientific package
+
+The dedicated contribution branch contains the validation-only reproduction and its
+derived scientific figures in [`experiments/cnn_multihead_v4`](../experiments/cnn_multihead_v4/README.md).
+The report distinguishes the reproduced 1,680-image validation results from the historical
+2,000-image official-test results. The package includes the generation source, metrics,
+manifest, English/French Clear Water and print variants, and no dataset images or duplicate
+checkpoint. Its architecture figure uses the scientific display name above; “V4” remains
+an internal experiment identifier.
+
+To regenerate figures without rerunning validation inference, from the project root run:
+
+```powershell
+& .\.venv-clean\Scripts\python.exe experiments\cnn_multihead_v4\publication_figures.py
+```
 
 ## Team distribution status
 

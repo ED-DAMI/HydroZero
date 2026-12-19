@@ -1,22 +1,45 @@
+```mermaid
 flowchart LR
-    A["RGB meter-display crop<br/>48 × 160"] --> B["ResNet18 backbone<br/>spatial feature map"]
-    B --> C["Adaptive average pooling<br/>output grid: 1 × 5"]
-    C --> H1["Digit head 1<br/>Linear → 10 logits"]
-    C --> H2["Digit head 2<br/>Linear → 10 logits"]
-    C --> H3["Digit head 3<br/>Linear → 10 logits"]
-    C --> H4["Digit head 4<br/>Linear → 10 logits"]
-    C --> H5["Digit head 5<br/>Linear → 10 logits"]
-    H1 --> S["Stacked logits<br/>batch × 5 × 10"]
-    H2 --> S
-    H3 --> S
-    H4 --> S
-    H5 --> S
-    S --> P["Per-position softmax and argmax<br/>raw five-character reading"]
-    P --> R["Rollover consistency<br/>final reading"]
-
-    classDef input fill:#D6ECF7,stroke:#2D8EAE,color:#0A2E3A
-    classDef head fill:#D3EFE3,stroke:#3BA77A,color:#0A2E3A
-    classDef output fill:#FFFFFF,stroke:#0D7C8F,color:#0A2E3A
-    class A,B,C input
-    class H1,H2,H3,H4,H5 head
-    class S,P,R output
+  crop["Five-digit RGB crop<br/>RGB · H×W×3"]
+  prep["Resize + scale + normalize<br/>3×48×160 · /255 · ImageNet mean/std"]
+  stem["Conv stem + max-pool<br/>[64, 24, 80] → [64, 12, 40] (C×H×W)"]
+  l1["ResNet18 layer 1<br/>[64, 12, 40] (C×H×W)"]
+  l2["ResNet18 layer 2<br/>[128, 6, 20] (C×H×W)"]
+  l3["ResNet18 layer 3<br/>[256, 3, 10] (C×H×W)"]
+  l4["ResNet18 layer 4<br/>[512, 2, 5] (C×H×W)"]
+  pool["Adaptive average pooling<br/>[512, 1, 5] (C×1×5)"]
+  split["Split across width<br/>[B,5,512]"]
+  v1["Position 1 vector<br/>[B,512]"]
+  h1["Independent linear head 1<br/>512 → 10 logits [B,10]"]
+  v2["Position 2 vector<br/>[B,512]"]
+  h2["Independent linear head 2<br/>512 → 10 logits [B,10]"]
+  v3["Position 3 vector<br/>[B,512]"]
+  h3["Independent linear head 3<br/>512 → 10 logits [B,10]"]
+  v4["Position 4 vector<br/>[B,512]"]
+  h4["Independent linear head 4<br/>512 → 10 logits [B,10]"]
+  v5["Position 5 vector<br/>[B,512]"]
+  h5["Independent linear head 5<br/>512 → 10 logits [B,10]"]
+  stacked["Stacked logits [B,5,10]"]
+  digits["Softmax + argmax per head<br/>five digit decisions [B,5]"]
+  concat["Concatenate 5 predicted digits"]
+  formatted["Five-character string; preserve leading zeros"]
+  rollover["Rollover consistency postprocessing"]
+  final["Final formatted reading"]
+  crop --> prep --> stem --> l1 --> l2 --> l3 --> l4 --> pool --> split
+  split --> v1
+  v1 --> h1
+  split --> v2
+  v2 --> h2
+  split --> v3
+  v3 --> h3
+  split --> v4
+  v4 --> h4
+  split --> v5
+  v5 --> h5
+  h1 --> stacked
+  h2 --> stacked
+  h3 --> stacked
+  h4 --> stacked
+  h5 --> stacked
+  stacked --> digits --> concat --> formatted --> rollover --> final
+``

@@ -1,4 +1,8 @@
-# CNN multi-head ResNet18 — V4 scientific record
+# CNN Multi-head ResNet18 (V4) — scientific record
+
+V4 is the project's internal experiment version label, not a new standardized CNN
+architecture. “Aspect-Preserving” describes the input-geometry improvement in the later
+experiments.
 
 This directory contains a reproducible, validation-only evaluation of the frozen CNN
 multi-head ResNet18 checkpoint and figures generated from project code, verified artifacts,
@@ -8,8 +12,9 @@ or the checkpoint binary; the checkpoint is already tracked at
 
 ## Frozen model
 
+- Scientific display name: **CNN Multi-head ResNet18 (V4)**.
 - Architecture: ResNet18 spatial backbone, adaptive pooling to five horizontal positions,
-  and five independent linear digit heads with 10 logits each.
+  and five independent linear digit heads with 10 logits each. V4 is an experiment identifier.
 - Input: RGB reading crop resized to 48 × 160 pixels (height × width). The model does not
   detect or crop a full meter.
 - Checkpoint: `models/cnn_multihead_strong_aspect_40ep.pt`, 44,897,987 bytes.
@@ -59,6 +64,18 @@ Results from the local CPU reproduction:
   are both retained in `metrics.json` and both strings are included per image.
 - Difficulty subgroup exact-match rates and sample counts are included in `metrics.json`.
   These tags overlap and must not be summed as if they were exclusive categories.
+- Derived from the same CSV: 1,342 readings have zero wrong digit positions, 264 have one,
+  58 have two, 13 have three, 3 have four, and none have five. D5 contributes 230/431
+  (53.36%) of all digit-position errors. This concentration does not establish a mechanical
+  cause for every D5 error.
+- Among confirmed `half_digit=true` validation rows, 14/59 have a D5 error (23.73%); among
+  confirmed false rows, 4/41 do (9.76%). The 1,580 unknown annotations remain separate; of
+  those, 212/1,580 have a D5 error (13.42%). These are descriptive associations with nominal
+  Wilson intervals, not causal estimates.
+- Recorded official-test exact match is 13.62 percentage points above reproduced validation.
+  The official-test metrics are prior Colab records, not reproduced here. The earlier audit
+  found no shared paths or exact decoded-image duplicates, but cannot exclude every leakage
+  source or dataset-distribution difference.
 
 The reproduced exact match rounds to the recorded 79.88%. The small difference before
 rounding is `+0.00095` percentage points and reflects displaying the reproduced fraction
@@ -83,6 +100,44 @@ For `half_digit`, 59 validation samples are tagged true, 41 false, and 1,580 are
 remain unknown. Unknown rows are shown as unknown and excluded from both positive and
 negative subgroup metrics. Blur, low contrast, glare, and dark tags are evaluated
 independently; overlapping categories are not treated as a partition.
+
+## Publication-quality figures
+
+`publication_figures.py` regenerates the figures from the committed validation prediction
+CSV and `metrics.json`; it does **not** rerun validation inference. A single zero-valued
+forward pass through the frozen model verifies architecture tensor shapes only, and its
+values are discarded. The manifest records the measured shapes:
+
+- Input: `[1, 3, 48, 160]`.
+- ResNet18 layer 4 map: `[1, 512, 2, 5]`.
+- Adaptive average pool: `[1, 512, 1, 5]`.
+- Five position vectors: `[1, 5, 512]`.
+- Stacked model logits: `[1, 5, 10]`.
+
+The model's RGB normalization is ImageNet mean `(0.485, 0.456, 0.406)` and standard
+deviation `(0.229, 0.224, 0.225)`. The architecture diagram shows actual ResNet18 stages,
+measured dimensions, five connected linear heads, per-head softmax and argmax, five-digit
+concatenation, leading-zero preservation, and rollover consistency. It is an implementation
+diagram, not a feature map or image explanation.
+
+The figure set includes absolute-count, row-normalized, and off-diagonal confusion matrices;
+per-position accuracy and error counts; the 0–5 incorrect-position reading distribution;
+difficulty subgroup results with nominal two-sided 95% Wilson score intervals; half-digit
+coverage and D5 error rates; and a protocol-separated validation/test summary. Confusion
+rows are normalized to 100% and show actual-digit support. Tags can overlap, intervals are
+nominal binomial intervals, and subgroup comparisons are descriptive rather than causal.
+The official-test values are recorded results only and were not rerun.
+
+Figures are exported at 300 dpi as PNG and vector SVG in Clear Water and white print styles,
+in English and French. `architecture_cnn.mmd` and `architecture_cnn_fr.mmd` are editable
+Mermaid diagrams. Derived counts and shape measurements are recorded in `metrics.json`, and
+the generated-file hashes are refreshed in `evaluation_manifest.json`.
+
+Regenerate the figures without inference:
+
+```powershell
+& .\.venv-clean\Scripts\python.exe experiments\cnn_multihead_v4\publication_figures.py
+```
 
 ## Reproduction
 
@@ -134,18 +189,24 @@ The complete suite was also run locally; its result is recorded in the branch ha
 
 | Artifact | Contents / source |
 | --- | --- |
-| `reproduce_validation.py` | Reproducible validation-only evaluation, metrics, subgroup joins, and figure generation. |
+| `reproduce_validation.py` | Reproducible validation-only evaluation and annotation joins; also supports `--figures-only`. |
+| `publication_figures.py` | Reproducible Clear Water/print figures from existing validation artifacts; probes the frozen model's output shapes. |
 | `predictions_validation.csv` | Actual V4 outputs on all 1,680 validation rows; no test predictions. |
 | `metrics.json` | Raw and postprocessed aggregate metrics, error counts, confusion matrix, subgroup metrics, and historical comparison. |
 | `evaluation_manifest.json` | Timestamp, environment, command, checkpoint/config/split/tag hashes, and generated artifact hashes. |
 | `experiment_summary.csv` | Recorded V1–V4 summaries; V4 reproduced metric alongside the documented value. |
-| `architecture_cnn.png` / `.svg` / `.mmd` | Source-linked model architecture diagram. |
-| `model_evolution.png` / `.svg` | Recorded validation exact-match summaries only; no synthetic epoch curve. |
-| `aspect_ratio_comparison.png` / `.svg` | Documented V2/V3 configurations and source/crop geometry. |
-| `confusion_validation.png` / `.svg` | Digit confusion matrix computed from reproduced V4 validation predictions. |
-| `precision_position_validation.png` / `.svg` | Validation digit accuracy by position (not class precision). |
-| `errors_validation.png` / `.svg` | Actual incorrect counts by position and the most frequent digit confusions. |
-| `difficulty_analysis_validation.png` / `.svg` | Reproduced subgroup exact match with tag sample counts and unknown counts. |
+| `architecture_cnn.*` | Measured architecture diagram (PNG/SVG, Clear Water/print, EN/FR) and editable Mermaid sources. |
+| `model_evolution.*` | Four recorded summaries and successive gains; no synthetic epoch curve. |
+| `aspect_ratio_comparison.*` | Proportional H×W geometry, V2/V3 results, and the non-causal comparison note. |
+| `confusion_validation.*` | Absolute validation digit counts and actual-digit supports. |
+| `confusion_normalized_validation.*` | Row-normalized matrix, supports, and principal off-diagonal highlights. |
+| `confusion_off_diagonal_validation.*` | Supplementary distribution of actual-digit errors. |
+| `precision_position_validation.*` | Validation accuracy by position, errors, and D5 error share. |
+| `errors_validation.*` | Genuine 0–5 wrong-position counts, position errors, and top digit confusions. |
+| `difficulty_analysis_validation.*` | Subgroup counts, Wilson intervals, overall reference, and percentage-point differences. |
+| `half_digit_annotation_coverage.*` | True/false/unknown counts and separate D5 error rates, including unknowns. |
+| `performance_summary.*` | Reproduced validation and previously recorded official-test protocol. |
+| `confusion_validation_counts.csv` | Machine-readable absolute-count validation confusion matrix. |
 
 ## Existing source reused
 

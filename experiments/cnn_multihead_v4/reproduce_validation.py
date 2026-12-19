@@ -736,12 +736,26 @@ def main() -> None:
             "git show reads its exact Git object."
         ),
     )
+    parser.add_argument(
+        "--figures-only",
+        action="store_true",
+        help=(
+            "Regenerate figures from the already reproduced validation CSV and metrics; "
+            "does not run validation inference."
+        ),
+    )
     args = parser.parse_args()
     config_path = (ROOT / args.config).resolve()
     checkpoint_path = (ROOT / args.weights).resolve()
     validation_path = (ROOT / args.validation_csv).resolve()
     out_dir = (ROOT / args.out).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.figures_only:
+        from publication_figures import generate_publication_figures
+
+        print(json.dumps(generate_publication_figures(out_dir), indent=2, ensure_ascii=False))
+        return
 
     if sha256_file(checkpoint_path) != CHECKPOINT_SHA256:
         raise ValueError("Checkpoint SHA-256 does not match the frozen V4 identity.")
@@ -928,11 +942,6 @@ def main() -> None:
     )
     evolution_frame.to_csv(out_dir / "experiment_summary.csv", index=False, lineterminator="\n")
 
-    plot_architecture(out_dir)
-    plot_model_evolution(out_dir)
-    plot_aspect_ratio(out_dir)
-    plot_validation_results(predictions, metrics, difficulty, out_dir)
-
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     source_manifest = json.loads((ROOT / "data/splits/manifest.json").read_text(encoding="utf-8"))
     normalized_split_sha = source_manifest.get("sha256", {}).get("val")
@@ -1031,12 +1040,19 @@ def main() -> None:
         json.dumps(manifest, indent=2, ensure_ascii=False, default=json_value) + "\n",
         encoding="utf-8",
     )
+    from publication_figures import generate_publication_figures
+
+    figure_result = generate_publication_figures(out_dir)
     print(
         json.dumps(
             {
                 "metrics": metrics["postprocessed"],
                 "raw": metrics["raw_argmax"],
                 "comparison": metrics["comparison"],
+                "figure_refinement": {
+                    "figure_files": figure_result["figures"],
+                    "architecture_probe": figure_result["architecture_probe"],
+                },
                 "out": out_dir.relative_to(ROOT).as_posix(),
             },
             indent=2,
