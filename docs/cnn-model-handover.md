@@ -27,6 +27,14 @@ zero-based, so the selected human-facing epoch is 37. The configuration file is 
 Git. The `.pt` checkpoint is intentionally excluded by `.gitignore` and must be distributed
 as a model artifact.
 
+### Runtime requirements
+
+The verified isolated runtime was Python 3.11.9. Use the project `uv.lock` rather than
+installing model dependencies ad hoc. The inference path needs PyTorch, torchvision/timm,
+NumPy, OpenCV (`opencv-python-headless` supplies `cv2`), and PyYAML. The checkpoint-specific
+HTTP API additionally uses Pillow for bounded image validation. The `.venv-clean` setup and
+locked installation procedure are documented in `docs/engineering-stabilization.md`.
+
 ## Git history and team branch status
 
 The model architecture, training/evaluation code, YAML configuration, experiment report, and
@@ -115,6 +123,9 @@ result contains the final text, five scores, and aggregate score.
 ## Load and run a real validation smoke example
 
 Use the repository's verified isolated Python 3.11 environment, from the repository root.
+The validation image is not stored in Git. Make the official dataset available under
+`data/raw/Word-Wheel_Water_Meter_Dataset/` so the relative smoke-test path below resolves;
+keep the downloaded archive and extracted images out of Git. The split CSVs are tracked.
 The trained checkpoint is loaded without downloading pretrained weights; the existing
 factory disables pretrained initialization when a checkpoint is supplied, while retaining
 the expected input normalization.
