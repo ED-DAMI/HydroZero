@@ -1,4 +1,7 @@
 .venv/
+.venv-*/
+.uv-cache/
+.uv-python/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -18,3 +21,10 @@ models/*.onnx
 *.egg-info/
 
 .env
+
+# Local verification captures include dataset crops and session-local scan exports.
+/artifacts/clear-water-phase2/
+/artifacts/phase35-verification/
+
+# Downloaded Dryad archive; keep the dataset out of Git.
+/doi_10_5061_dryad_7d7wm3860__v20261204.zip
