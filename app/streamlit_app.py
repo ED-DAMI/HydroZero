@@ -40,11 +40,15 @@ def main() -> None:
     """Route every implemented page or show an explicit unavailable state."""
     from app.ui.coming_soon import render_coming_soon
     from app.ui.i18n import text
+    from app.ui.model_arena import render_model_arena
     from app.ui.navigation import PLANNED_PAGES, render_navigation
     from app.ui.overview import render_overview
     from app.ui.session_store import current_session_id
     from app.ui.smart_scan import render_reading_history, render_smart_scan
+    from app.ui.stress_lab import render_stress_lab
     from app.ui.theme import apply_clear_water_styles
+    from app.ui.vision_lab import render_vision_lab
+    from app.ui.wheel_lab import render_wheel_lab
 
     st.set_page_config(
         page_title="HydroZero · Every drop. Every digit.",
@@ -69,6 +73,14 @@ def main() -> None:
         render_smart_scan(lang, session_id)
     elif page == "history":
         render_reading_history(lang, session_id)
+    elif page == "vision-lab":
+        render_vision_lab(lang)
+    elif page == "model-arena":
+        render_model_arena(lang)
+    elif page == "stress-lab":
+        render_stress_lab(lang)
+    elif page == "wheel-lab":
+        render_wheel_lab(lang)
     else:
         render_coming_soon(text(lang, PLANNED_PAGES[page]), lang)
 
