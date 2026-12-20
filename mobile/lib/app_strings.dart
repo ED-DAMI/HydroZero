@@ -15,9 +15,18 @@ class AppStrings {
   static const incorrect = 'Incorrect';
   static const invalidLength =
       'Longueur inattendue : 5 ou 6 chiffres attendus.';
-  static const confidence = 'Confiance';
+  static const confidence = 'Score modèle';
+  static const scoreDisclaimer =
+      'Score fourni par le modèle; ce n’est pas une probabilité calibrée.';
   static const duration = 'Durée';
   static const modelName = 'Modèle';
+  static const modelIdentifier = 'Identifiant API';
+  static const architecture = 'Architecture';
+  static const capabilities = 'Capacités';
+  static const modelUnavailable =
+      'Modèle indisponible ou non enregistré par le serveur.';
+  static const modelFailed = 'Échec de la prédiction pour ce modèle.';
+  static const notAvailable = '—';
   static const comparison = 'Comparaison des modèles';
   static const history = 'Historique de la session';
   static const noHistory = 'Aucune lecture pour le moment.';
@@ -73,7 +82,7 @@ class AppStrings {
   static const savedSettings = 'Réglages enregistrés.';
   static const csvShared = 'Historique CSV';
   static const csvHeader =
-      'Date,Modèle,Texte lu,Valeur réelle,Résultat,Confiance (%),Durée (ms)';
+      'Date,Modèle,Texte lu,Valeur réelle,Résultat,Score modèle (non calibré %),Durée (ms)';
   static const lengthWarning = 'Longueur';
 
   static String correctCountLabel(int correct, int total) => correctCount

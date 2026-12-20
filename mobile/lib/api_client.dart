@@ -47,12 +47,19 @@ class ApiClient {
       throw const FormatException('Invalid models response');
     }
     try {
-      return (decoded['models'] as List).map((item) {
-        if (item is! Map<String, dynamic>) {
-          throw const FormatException('Invalid model entry');
-        }
-        return ModelOption.fromJson(item);
-      }).toList();
+      final models = (decoded['models'] as List)
+          .map((item) {
+            if (item is! Map<String, dynamic>) {
+              throw const FormatException('Invalid model entry');
+            }
+            return ModelOption.fromJson(item);
+          })
+          .toList(growable: false);
+      final identifiers = <String>{};
+      if (models.any((model) => !identifiers.add(model.id))) {
+        throw const FormatException('Duplicate model identifier');
+      }
+      return models;
     } on FormatException {
       throw const FormatException('Invalid model entry');
     }
@@ -77,25 +84,34 @@ class ApiClient {
     final streamed = await _client.send(request).timeout(_timeout);
     final response = await http.Response.fromStream(streamed).timeout(_timeout);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(_errorForStatus(response.statusCode));
+      throw ApiException(
+        _errorForStatus(response.statusCode, modelRequest: true),
+      );
     }
     final decoded = _decodeJson(response.body);
+    final rawConfidence = decoded is Map<String, dynamic>
+        ? decoded['confidence']
+        : null;
+    final rawDuration = decoded is Map<String, dynamic>
+        ? decoded['duration_ms']
+        : null;
     if (decoded is! Map<String, dynamic> ||
         decoded['text'] is! String ||
-        decoded['confidence'] is! num ||
-        decoded['duration_ms'] is! num ||
-        (decoded['confidence'] as num) < 0 ||
-        (decoded['confidence'] as num) > 100 ||
-        (decoded['duration_ms'] as num) < 0) {
+        (rawConfidence != null && rawConfidence is! num) ||
+        (rawDuration != null && rawDuration is! num) ||
+        (rawConfidence is num && (rawConfidence < 0 || rawConfidence > 100)) ||
+        (rawDuration is num && rawDuration < 0)) {
       throw const FormatException('Invalid prediction response');
     }
-    final confidence = (decoded['confidence'] as num).toDouble();
+    final confidence = (rawConfidence as num?)?.toDouble();
     return PredictionResult(
       text: decoded['text'] as String,
-      confidence: confidence > 1 && confidence <= 100
+      confidence: confidence == null
+          ? null
+          : confidence > 1
           ? confidence / 100
           : confidence,
-      durationMs: (decoded['duration_ms'] as num).round(),
+      durationMs: (rawDuration as num?)?.round(),
       model: model,
     );
   }
@@ -119,7 +135,10 @@ class ApiClient {
     }
   }
 
-  String _errorForStatus(int statusCode) {
+  String _errorForStatus(int statusCode, {bool modelRequest = false}) {
+    if (statusCode == 404 && modelRequest) {
+      return AppStrings.modelUnavailable;
+    }
     if (statusCode == 400 ||
         statusCode == 413 ||
         statusCode == 415 ||

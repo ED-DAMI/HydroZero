@@ -1,17 +1,29 @@
 import 'dart:convert';
 
 class ModelOption {
-  const ModelOption({required this.id, required this.name});
+  const ModelOption({
+    required this.id,
+    required this.name,
+    this.architecture,
+    this.capabilities = const [],
+  });
 
   final String id;
   final String name;
+  final String? architecture;
+  final List<String> capabilities;
 
   @override
   bool operator ==(Object other) =>
-      other is ModelOption && other.id == id && other.name == name;
+      other is ModelOption &&
+      other.id == id &&
+      other.name == name &&
+      other.architecture == architecture &&
+      _listEquals(other.capabilities, capabilities);
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode =>
+      Object.hash(id, name, architecture, Object.hashAll(capabilities));
 
   factory ModelOption.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -19,8 +31,34 @@ class ModelOption {
     if (id is! String || name is! String || id.isEmpty || name.isEmpty) {
       throw const FormatException('Invalid model entry');
     }
-    return ModelOption(id: id, name: name);
+    final architecture = json['architecture'];
+    final rawCapabilities = json['capabilities'];
+    return ModelOption(
+      id: id,
+      name: name,
+      architecture: architecture is String ? architecture : null,
+      capabilities: rawCapabilities is List
+          ? rawCapabilities.whereType<String>().toList(growable: false)
+          : const [],
+    );
   }
+}
+
+ModelOption? findModelById(Iterable<ModelOption> models, String? id) {
+  if (id == null) return null;
+  for (final model in models) {
+    if (model.id == id) return model;
+  }
+  return null;
+}
+
+bool _listEquals(List<String> left, List<String> right) {
+  if (identical(left, right)) return true;
+  if (left.length != right.length) return false;
+  for (var index = 0; index < left.length; index++) {
+    if (left[index] != right[index]) return false;
+  }
+  return true;
 }
 
 class PredictionResult {
@@ -32,8 +70,8 @@ class PredictionResult {
   });
 
   final String text;
-  final double confidence;
-  final int durationMs;
+  final double? confidence;
+  final int? durationMs;
   final ModelOption model;
 }
 
@@ -72,6 +110,8 @@ class HistoryEntry {
     'durationMs': prediction.durationMs,
     'modelId': prediction.model.id,
     'modelName': prediction.model.name,
+    'modelArchitecture': prediction.model.architecture,
+    'modelCapabilities': prediction.model.capabilities,
     'actualValue': actualValue,
   };
 
@@ -81,16 +121,19 @@ class HistoryEntry {
     final durationMs = json['durationMs'];
     final modelId = json['modelId'];
     final modelName = json['modelName'];
+    final modelArchitecture = json['modelArchitecture'];
+    final rawModelCapabilities = json['modelCapabilities'];
     final id = json['id'];
     final createdAt = json['createdAt'];
     final thumbnail = json['thumbnail'];
     final actualValue = json['actualValue'];
 
     if (text is! String ||
-        confidence is! num ||
-        durationMs is! num ||
+        (confidence != null && confidence is! num) ||
+        (durationMs != null && durationMs is! num) ||
         modelId is! String ||
         modelName is! String ||
+        (modelArchitecture != null && modelArchitecture is! String) ||
         id is! String ||
         createdAt is! String ||
         thumbnail is! String ||
@@ -103,14 +146,24 @@ class HistoryEntry {
       thumbnail: thumbnail,
       prediction: PredictionResult(
         text: text,
-        confidence: confidence.toDouble(),
-        durationMs: durationMs.toInt(),
-        model: ModelOption(id: modelId, name: modelName),
+        confidence: (confidence as num?)?.toDouble(),
+        durationMs: (durationMs as num?)?.toInt(),
+        model: ModelOption(
+          id: modelId,
+          name: modelName,
+          architecture: modelArchitecture as String?,
+          capabilities: rawModelCapabilities is List
+              ? rawModelCapabilities.whereType<String>().toList(growable: false)
+              : const [],
+        ),
       ),
       actualValue: actualValue,
     );
   }
 }
+
+bool predictionsDisagree(Iterable<PredictionResult> predictions) =>
+    predictions.map((prediction) => prediction.text).toSet().length > 1;
 
 String encodeHistory(List<HistoryEntry> entries) =>
     jsonEncode(entries.map((entry) => entry.toJson()).toList());

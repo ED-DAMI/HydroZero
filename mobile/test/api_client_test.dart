@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mobile/app_strings.dart';
 import 'package:mobile/api_client.dart';
 import 'package:mobile/models.dart';
 
@@ -26,12 +27,71 @@ void main() {
     client.close();
   });
 
+  test(
+    'accepts empty and new model catalogs without identifier assumptions',
+    () async {
+      final client = ApiClient(
+        'http://localhost:8000',
+        client: MockClient((request) async {
+          expect(request.url.path, '/models');
+          return http.Response(
+            '{"models":['
+            '{"id":"vit/walid-v2","name":"Walid Reader",'
+            '"architecture":"ViT multi-head",'
+            '"capabilities":["five_digit_reading","grad_cam"]},'
+            '{"id":"wheel-as-mae","name":"Wheel CNN"}]}',
+            200,
+          );
+        }),
+      );
+
+      final models = await client.getModels();
+
+      expect(models, hasLength(2));
+      expect(models.first.id, 'vit/walid-v2');
+      expect(models.first.architecture, 'ViT multi-head');
+      expect(models.first.capabilities, ['five_digit_reading', 'grad_cam']);
+      expect(models.last.capabilities, isEmpty);
+      client.close();
+
+      final emptyClient = ApiClient(
+        'http://localhost:8000',
+        client: MockClient((_) async => http.Response('{"models":[]}', 200)),
+      );
+      expect(await emptyClient.getModels(), isEmpty);
+      emptyClient.close();
+    },
+  );
+
+  test(
+    'rejects duplicate catalog identifiers instead of ambiguous selection',
+    () async {
+      final client = ApiClient(
+        'http://localhost:8000',
+        client: MockClient(
+          (_) async => http.Response(
+            '{"models":['
+            '{"id":"reader-a","name":"First"},'
+            '{"id":"reader-a","name":"Second"}]}',
+            200,
+          ),
+        ),
+      );
+
+      await expectLater(client.getModels(), throwsFormatException);
+      client.close();
+    },
+  );
+
   test('sends multipart image and parses prediction metadata', () async {
     final client = ApiClient(
       'http://localhost:8000',
       client: MockClient((request) async {
         expect(request.method, 'POST');
         expect(request.url.path, '/predict');
+        final body = String.fromCharCodes(request.bodyBytes);
+        expect(body, contains('name="model"'));
+        expect(body, contains('reader-a'));
         expect(
           request.headers['content-type'],
           startsWith('multipart/form-data'),
@@ -56,14 +116,119 @@ void main() {
     client.close();
   });
 
+  test(
+    'preserves unknown backend model ids and accepts missing optional scores',
+    () async {
+      final model = const ModelOption(
+        id: 'reader/new-architecture-7',
+        name: 'New reader',
+      );
+      final client = ApiClient(
+        'http://localhost:8000',
+        client: MockClient((request) async {
+          final body = String.fromCharCodes(request.bodyBytes);
+          expect(body, contains('name="model"'));
+          expect(body, contains(model.id));
+          return http.Response('{"text":"00029"}', 200);
+        }),
+      );
+
+      final prediction = await client.predict(
+        imageBytes: Uint8List.fromList([1, 2]),
+        model: model,
+      );
+
+      expect(prediction.text, '00029');
+      expect(prediction.model.id, 'reader/new-architecture-7');
+      expect(prediction.confidence, isNull);
+      expect(prediction.durationMs, isNull);
+      client.close();
+    },
+  );
+
+  test('maps unavailable model responses to a model-specific error', () async {
+    final client = ApiClient(
+      'http://localhost:8000',
+      client: MockClient(
+        (_) async => http.Response('{"detail":"unknown model"}', 404),
+      ),
+    );
+
+    await expectLater(
+      client.predict(
+        imageBytes: Uint8List.fromList([1]),
+        model: const ModelOption(id: 'missing-model', name: 'Missing'),
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          AppStrings.modelUnavailable,
+        ),
+      ),
+    );
+    client.close();
+  });
+
+  test(
+    'does not label a missing catalog endpoint as a missing model',
+    () async {
+      final client = ApiClient(
+        'http://localhost:8000',
+        client: MockClient((_) async => http.Response('not found', 404)),
+      );
+
+      await expectLater(
+        client.getModels(),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.message,
+            'message',
+            AppStrings.invalidResponse,
+          ),
+        ),
+      );
+      client.close();
+    },
+  );
+
+  test(
+    'maps server errors and connection failures without fake responses',
+    () async {
+      final serverErrorClient = ApiClient(
+        'http://localhost:8000',
+        client: MockClient((_) async => http.Response('failure', 503)),
+      );
+      await expectLater(
+        serverErrorClient.predict(
+          imageBytes: Uint8List.fromList([1]),
+          model: const ModelOption(id: 'reader-a', name: 'Reader A'),
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.message,
+            'message',
+            AppStrings.serverError,
+          ),
+        ),
+      );
+      serverErrorClient.close();
+
+      expect(
+        apiErrorMessage(http.ClientException('offline')),
+        AppStrings.serverUnreachable,
+      );
+    },
+  );
+
   test('rejects malformed prediction responses', () async {
     final client = ApiClient(
       'http://localhost:8000',
-      client: MockClient((_) async => http.Response('{"text":"00123"}', 200)),
+      client: MockClient((_) async => http.Response('{"text":123}', 200)),
     );
 
-    expect(
-      () => client.predict(
+    await expectLater(
+      client.predict(
         imageBytes: Uint8List.fromList([1]),
         model: const ModelOption(id: 'reader-a', name: 'Lecteur A'),
       ),

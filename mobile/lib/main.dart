@@ -79,12 +79,14 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   List<ModelOption> _models = [];
   ModelOption? _selectedModel;
   List<PredictionResult> _results = [];
+  Map<ModelOption, String> _comparisonFailures = {};
   Uint8List? _sentImage;
   bool _isLoadingModels = true;
   bool _isProcessing = false;
   bool _isComparing = false;
   String _processingMessage = AppStrings.preparingImage;
   String? _modelsError;
+  String? _recognitionError;
   String? _startupError;
 
   @override
@@ -134,9 +136,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       if (!mounted) return;
       setState(() {
         _models = models;
-        _selectedModel = models
-            .where((model) => model.id == _selectedModel?.id)
-            .firstOrNull;
+        _selectedModel = findModelById(models, _selectedModel?.id);
         _selectedModel ??= models.firstOrNull;
         _isLoadingModels = false;
         if (models.isEmpty) {
@@ -178,6 +178,8 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       }
       setState(() {
         _results = [];
+        _comparisonFailures = {};
+        _recognitionError = null;
         _sentImage = null;
         _isComparing = models != null;
         _activeHistoryIds.clear();
@@ -213,14 +215,16 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       await _runPrediction(imageBytes, modelsToUse, compare: models != null);
     } catch (error) {
       if (mounted) {
-        setState(() => _isProcessing = false);
-        _showMessage(
-          error is FormatException
-              ? AppStrings.invalidImage
-              : error is PlatformException
-              ? AppStrings.imageInputError
-              : apiErrorMessage(error),
-        );
+        final message = error is FormatException
+            ? AppStrings.invalidImage
+            : error is PlatformException
+            ? AppStrings.imageInputError
+            : apiErrorMessage(error);
+        setState(() {
+          _isProcessing = false;
+          _recognitionError = message;
+        });
+        _showMessage(message);
       }
     }
   }
@@ -249,6 +253,24 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     await _selectImage(ImageSource.camera);
   }
 
+  Future<void> _retryPrediction() async {
+    if (_isProcessing || _sentImage == null) return;
+    final models = _isComparing
+        ? (_comparisonFailures.isEmpty
+              ? _models
+              : _comparisonFailures.keys.toList(growable: false))
+        : (_selectedModel == null ? <ModelOption>[] : [_selectedModel!]);
+    if (models.isEmpty) {
+      _showMessage(_modelsError ?? AppStrings.emptyModels);
+      return;
+    }
+    setState(() {
+      _isProcessing = true;
+      _recognitionError = null;
+    });
+    await _runPrediction(_sentImage!, models, compare: _isComparing);
+  }
+
   Future<void> _selectGalleryForSelectedModel() async {
     await _selectImage(ImageSource.gallery);
   }
@@ -259,11 +281,52 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     required bool compare,
   }) async {
     try {
-      final predictions = await Future.wait(
-        models.map(
-          (model) => _api.predict(imageBytes: imageBytes, model: model),
-        ),
-      );
+      // Keep model comparisons sequential. A dynamic catalog may contain large
+      // checkpoints, and parallel requests could load several models at once.
+      final attempts = <_ModelAttempt>[];
+      for (final model in models) {
+        try {
+          attempts.add(
+            _ModelAttempt.success(
+              await _api.predict(imageBytes: imageBytes, model: model),
+            ),
+          );
+        } catch (error) {
+          attempts.add(_ModelAttempt.failure(model, apiErrorMessage(error)));
+        }
+      }
+      final predictions = attempts
+          .where((attempt) => attempt.prediction != null)
+          .map((attempt) => attempt.prediction!)
+          .toList(growable: false);
+      final failures = <ModelOption, String>{
+        for (final attempt in attempts)
+          if (attempt.error != null) attempt.model: attempt.error!,
+      };
+      if (predictions.isEmpty) {
+        if (!mounted) return;
+        final errorMessage =
+            failures.values.firstOrNull ?? AppStrings.modelFailed;
+        setState(() {
+          _comparisonFailures = failures;
+          _recognitionError = errorMessage;
+          _sentImage = imageBytes;
+          _isComparing = compare;
+          _isProcessing = false;
+        });
+        _showMessage(errorMessage);
+        return;
+      }
+      final attemptedModelIds = models.map((model) => model.id).toSet();
+      final combinedPredictions = compare
+          ? [
+              ..._results.where(
+                (prediction) =>
+                    !attemptedModelIds.contains(prediction.model.id),
+              ),
+              ...predictions,
+            ]
+          : predictions;
       final thumb = _makeThumbnail(imageBytes);
       final actualValue = _actualController.text.trim();
       final entries = predictions
@@ -278,20 +341,27 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
           )
           .toList();
       setState(() {
-        _results = predictions;
+        _results = combinedPredictions;
+        _comparisonFailures = failures;
+        _recognitionError = null;
         _sentImage = imageBytes;
         _isComparing = compare;
         _isProcessing = false;
-        _activeHistoryIds
-          ..clear()
-          ..addAll(entries.map((entry) => entry.id));
+        if (!compare || _activeHistoryIds.isEmpty) {
+          _activeHistoryIds.clear();
+        }
+        _activeHistoryIds.addAll(entries.map((entry) => entry.id));
         _history.insertAll(0, entries);
       });
       await _persistHistory();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _isProcessing = false);
-      _showMessage(apiErrorMessage(error));
+      final message = apiErrorMessage(error);
+      setState(() {
+        _isProcessing = false;
+        _recognitionError = message;
+      });
+      _showMessage(message);
     }
   }
 
@@ -409,8 +479,10 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             entry.isVerified
                 ? (entry.isCorrect ? AppStrings.correct : AppStrings.incorrect)
                 : '',
-            (entry.prediction.confidence * 100).toStringAsFixed(1),
-            '${entry.prediction.durationMs}',
+            entry.prediction.confidence == null
+                ? ''
+                : (entry.prediction.confidence! * 100).toStringAsFixed(1),
+            entry.prediction.durationMs?.toString() ?? '',
           ].map(_csvCell).join(','),
         );
       }
@@ -493,6 +565,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               const SizedBox(height: 24),
               _buildSentImage(),
               const SizedBox(height: 20),
+              if (_recognitionError != null) _buildRecognitionError(),
               if (_isComparing)
                 _buildComparison()
               else if (_results.isNotEmpty)
@@ -559,6 +632,52 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     .toList(),
                 onChanged: (model) => setState(() => _selectedModel = model),
               ),
+            if (_selectedModel != null) ...[
+              const SizedBox(height: 10),
+              _buildModelMetadata(_selectedModel!, compact: true),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModelMetadata(ModelOption model, {bool compact = false}) {
+    final style = compact
+        ? Theme.of(context).textTheme.bodySmall
+        : Theme.of(context).textTheme.bodyMedium;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('${AppStrings.modelIdentifier}: ${model.id}', style: style),
+        if (model.architecture != null)
+          Text(
+            '${AppStrings.architecture}: ${model.architecture}',
+            style: style,
+          ),
+        if (model.capabilities.isNotEmpty)
+          Text(
+            '${AppStrings.capabilities}: ${model.capabilities.join(', ')}',
+            style: style,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildRecognitionError() {
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_recognitionError!)),
+            TextButton(
+              onPressed: _retryPrediction,
+              child: const Text(AppStrings.retry),
+            ),
           ],
         ),
       ),
@@ -607,17 +726,25 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             const SizedBox(height: 12),
             if (result.text.length != 5 && result.text.length != 6)
               _lengthWarning(),
-            _metadataLine(
-              AppStrings.confidence,
-              AppStrings.percentageLabel(result.confidence * 100),
-            ),
+            if (result.confidence != null) ...[
+              _metadataLine(
+                AppStrings.confidence,
+                AppStrings.percentageLabel(result.confidence! * 100),
+              ),
+              Text(
+                AppStrings.scoreDisclaimer,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             _metadataLine(AppStrings.modelName, result.model.name),
-            _metadataLine(
-              AppStrings.duration,
-              result.durationMs >= 1000
-                  ? AppStrings.secondsLabel(result.durationMs / 1000)
-                  : AppStrings.millisecondsLabel(result.durationMs),
-            ),
+            _buildModelMetadata(result.model, compact: true),
+            if (result.durationMs != null)
+              _metadataLine(
+                AppStrings.duration,
+                result.durationMs! >= 1000
+                    ? AppStrings.secondsLabel(result.durationMs! / 1000)
+                    : AppStrings.millisecondsLabel(result.durationMs!),
+              ),
             if (isVerified) ...[const Divider(height: 24), _verdict(isCorrect)],
           ],
         ),
@@ -626,8 +753,8 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Widget _buildComparison() {
-    final baseline = _results.first.text;
-    final hasDisagreement = _results.any((result) => result.text != baseline);
+    final baseline = _results.isEmpty ? null : _results.first.text;
+    final hasDisagreement = predictionsDisagree(_results);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -648,6 +775,15 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 ),
               ),
             ],
+            if (_comparisonFailures.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _isProcessing ? null : _retryPrediction,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text(AppStrings.retry),
+                ),
+              ),
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -655,68 +791,105 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 columns: const [
                   DataColumn(label: Text(AppStrings.modelName)),
                   DataColumn(label: Text(AppStrings.prediction)),
-                  DataColumn(label: Text(AppStrings.confidence)),
+                  DataColumn(
+                    label: Tooltip(
+                      message: AppStrings.scoreDisclaimer,
+                      child: Text(AppStrings.confidence),
+                    ),
+                  ),
                   DataColumn(label: Text(AppStrings.duration)),
                   DataColumn(label: Text(AppStrings.verdict)),
                 ],
-                rows: _results.map((result) {
-                  final differs = hasDisagreement && result.text != baseline;
-                  final color = differs
-                      ? Theme.of(context).colorScheme.error
-                      : null;
-                  return DataRow(
-                    cells: [
-                      DataCell(Text(result.model.name)),
-                      DataCell(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _readingText(
-                              result.text,
-                              _actualController.text.trim(),
-                              fontSize: 21,
-                              defaultColor: color,
+                rows: [
+                  ..._results.map((result) {
+                    final differs = hasDisagreement && result.text != baseline;
+                    final color = differs
+                        ? Theme.of(context).colorScheme.error
+                        : null;
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          _buildModelMetadata(result.model, compact: true),
+                        ),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _readingText(
+                                result.text,
+                                _actualController.text.trim(),
+                                fontSize: 21,
+                                defaultColor: color,
+                              ),
+                              if (result.text.length != 5 &&
+                                  result.text.length != 6)
+                                Tooltip(
+                                  message: AppStrings.invalidLength,
+                                  child: Icon(
+                                    Icons.warning_amber_rounded,
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            result.confidence == null
+                                ? AppStrings.notAvailable
+                                : AppStrings.percentageLabel(
+                                    result.confidence! * 100,
+                                  ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            result.durationMs == null
+                                ? AppStrings.notAvailable
+                                : AppStrings.millisecondsLabel(
+                                    result.durationMs!,
+                                  ),
+                          ),
+                        ),
+                        DataCell(
+                          _actualController.text.trim().isEmpty
+                              ? const Text(AppStrings.notVerified)
+                              : Text(
+                                  result.text == _actualController.text.trim()
+                                      ? AppStrings.correct
+                                      : AppStrings.incorrect,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color:
+                                        result.text ==
+                                            _actualController.text.trim()
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                        ),
+                      ],
+                    );
+                  }),
+                  ..._comparisonFailures.entries.map(
+                    (entry) => DataRow(
+                      cells: [
+                        DataCell(_buildModelMetadata(entry.key, compact: true)),
+                        const DataCell(Text(AppStrings.modelUnavailable)),
+                        const DataCell(Text(AppStrings.notAvailable)),
+                        const DataCell(Text(AppStrings.notAvailable)),
+                        DataCell(
+                          Text(
+                            entry.value,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
                             ),
-                            if (result.text.length != 5 &&
-                                result.text.length != 6)
-                              Tooltip(
-                                message: AppStrings.invalidLength,
-                                child: Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
-                      ),
-                      DataCell(
-                        Text(
-                          AppStrings.percentageLabel(result.confidence * 100),
-                        ),
-                      ),
-                      DataCell(
-                        Text(AppStrings.millisecondsLabel(result.durationMs)),
-                      ),
-                      DataCell(
-                        _actualController.text.trim().isEmpty
-                            ? const Text(AppStrings.notVerified)
-                            : Text(
-                                result.text == _actualController.text.trim()
-                                    ? AppStrings.correct
-                                    : AppStrings.incorrect,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color:
-                                      result.text ==
-                                          _actualController.text.trim()
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                      ),
-                    ],
-                  );
-                }).toList(),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -939,6 +1112,19 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       ],
     );
   }
+}
+
+class _ModelAttempt {
+  _ModelAttempt.success(PredictionResult result)
+    : model = result.model,
+      prediction = result,
+      error = null;
+
+  _ModelAttempt.failure(this.model, this.error) : prediction = null;
+
+  final ModelOption model;
+  final PredictionResult? prediction;
+  final String? error;
 }
 
 class SettingsSheet extends StatefulWidget {
