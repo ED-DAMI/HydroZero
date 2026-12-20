@@ -32,7 +32,7 @@ class ApiClient {
     if (base == null ||
         !base.hasAuthority ||
         (base.scheme != 'http' && base.scheme != 'https')) {
-      throw const ApiException(AppStrings.invalidApiAddress);
+      throw ApiException(AppStrings.invalidApiAddress);
     }
     final normalizedPath = base.path.endsWith('/')
         ? '${base.path}${path.substring(1)}'

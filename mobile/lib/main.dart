@@ -11,53 +11,48 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'app_strings.dart';
+import 'hydro_motion.dart';
+import 'hydro_theme.dart';
 import 'models.dart';
 
 void main() {
   runApp(const MeterReviewApp());
 }
 
-class MeterReviewApp extends StatelessWidget {
+class MeterReviewApp extends StatefulWidget {
   const MeterReviewApp({super.key});
 
   @override
+  State<MeterReviewApp> createState() => _MeterReviewAppState();
+}
+
+class _MeterReviewAppState extends State<MeterReviewApp> {
+  String _languageCode = 'fr';
+
+  void _setLanguage(String code) {
+    AppStrings.setLanguage(code);
+    if (_languageCode != AppStrings.languageCode) {
+      setState(() => _languageCode = AppStrings.languageCode);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF087F8C);
     return MaterialApp(
       title: AppStrings.appTitle,
       debugShowCheckedModeBanner: false,
-      locale: const Locale('fr'),
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: accent),
-        scaffoldBackgroundColor: const Color(0xFFF6F8F8),
-        appBarTheme: const AppBarTheme(centerTitle: false),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size.fromHeight(56),
-            textStyle: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            textStyle: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-      home: const MeterReviewPage(),
+      locale: Locale(_languageCode),
+      supportedLocales: const [Locale('fr'), Locale('en')],
+      theme: HydroTheme.light(),
+      home: MeterReviewPage(onLanguageChanged: _setLanguage),
     );
   }
 }
 
 class MeterReviewPage extends StatefulWidget {
-  const MeterReviewPage({super.key});
+  const MeterReviewPage({required this.onLanguageChanged, super.key});
+
+  final ValueChanged<String> onLanguageChanged;
 
   @override
   State<MeterReviewPage> createState() => _MeterReviewPageState();
@@ -66,11 +61,13 @@ class MeterReviewPage extends StatefulWidget {
 class _MeterReviewPageState extends State<MeterReviewPage> {
   static const _apiAddressKey = 'api_address';
   static const _historyKey = 'reading_history';
+  static const _languageKey = 'language_code';
   static const _defaultApiAddress = 'http://10.0.2.2:8000';
 
   final _picker = ImagePicker();
   final _cropper = ImageCropper();
   final _actualController = TextEditingController();
+  final _historySearchController = TextEditingController();
   final _history = <HistoryEntry>[];
   final _activeHistoryIds = <String>[];
 
@@ -81,9 +78,14 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   List<PredictionResult> _results = [];
   Map<ModelOption, String> _comparisonFailures = {};
   Uint8List? _sentImage;
+  String? _sourceImagePath;
   bool _isLoadingModels = true;
   bool _isProcessing = false;
+  bool _isSendingRequest = false;
   bool _isComparing = false;
+  bool _isEditingCorrection = false;
+  int _selectedTab = 0;
+  String _historySearch = '';
   String _processingMessage = AppStrings.preparingImage;
   String? _modelsError;
   String? _recognitionError;
@@ -98,6 +100,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   @override
   void dispose() {
     _actualController.dispose();
+    _historySearchController.dispose();
     _apiClient.close();
     super.dispose();
   }
@@ -106,6 +109,10 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     try {
       final preferences = await SharedPreferences.getInstance();
       _apiAddress = preferences.getString(_apiAddressKey) ?? _defaultApiAddress;
+      final savedLanguage = preferences.getString(_languageKey);
+      if (savedLanguage == 'en' || savedLanguage == 'fr') {
+        widget.onLanguageChanged(savedLanguage!);
+      }
       _apiClient.close();
       _apiClient = ApiClient(_apiAddress);
       final encodedHistory = preferences.getString(_historyKey);
@@ -154,6 +161,17 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     }
   }
 
+  Future<void> _toggleLanguage() async {
+    final language = AppStrings.languageCode == 'fr' ? 'en' : 'fr';
+    widget.onLanguageChanged(language);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(_languageKey, language);
+    } catch (_) {
+      _showMessage(AppStrings.settingsSaveError);
+    }
+  }
+
   Future<void> _selectImage(
     ImageSource source, {
     List<ModelOption>? models,
@@ -177,10 +195,13 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
         return;
       }
       setState(() {
+        _sourceImagePath = picked.path;
         _results = [];
         _comparisonFailures = {};
         _recognitionError = null;
         _sentImage = null;
+        _isSendingRequest = false;
+        _isEditingCorrection = false;
         _isComparing = models != null;
         _activeHistoryIds.clear();
         _actualController.clear();
@@ -281,6 +302,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     required bool compare,
   }) async {
     try {
+      if (mounted) setState(() => _isSendingRequest = true);
       // Keep model comparisons sequential. A dynamic catalog may contain large
       // checkpoints, and parallel requests could load several models at once.
       final attempts = <_ModelAttempt>[];
@@ -313,6 +335,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
           _sentImage = imageBytes;
           _isComparing = compare;
           _isProcessing = false;
+          _isSendingRequest = false;
         });
         _showMessage(errorMessage);
         return;
@@ -347,6 +370,8 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
         _sentImage = imageBytes;
         _isComparing = compare;
         _isProcessing = false;
+        _isSendingRequest = false;
+        _isEditingCorrection = false;
         if (!compare || _activeHistoryIds.isEmpty) {
           _activeHistoryIds.clear();
         }
@@ -359,6 +384,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       final message = apiErrorMessage(error);
       setState(() {
         _isProcessing = false;
+        _isSendingRequest = false;
         _recognitionError = message;
       });
       _showMessage(message);
@@ -398,6 +424,94 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     _persistHistory();
   }
 
+  void _confirmReading(String reading) {
+    if (!RegExp(r'^\d{5,6}$').hasMatch(reading)) {
+      _showMessage(AppStrings.invalidLength);
+      return;
+    }
+    _actualController.text = reading;
+    setState(() => _isEditingCorrection = false);
+    _updateActualValue(reading);
+  }
+
+  void _beginCorrection() {
+    _actualController.clear();
+    setState(() => _isEditingCorrection = true);
+  }
+
+  void _saveCorrection() {
+    final value = _actualController.text.trim();
+    if (!RegExp(r'^\d{5,6}$').hasMatch(value)) {
+      _showMessage(AppStrings.invalidLength);
+      return;
+    }
+    _updateActualValue(value);
+    setState(() => _isEditingCorrection = false);
+  }
+
+  Future<void> _adjustCrop() async {
+    final sourcePath = _sourceImagePath;
+    if (sourcePath == null || _isProcessing) return;
+    final models = _isComparing
+        ? <ModelOption>{
+            ..._results.map((result) => result.model),
+            ..._comparisonFailures.keys,
+          }.toList()
+        : (_selectedModel == null ? <ModelOption>[] : [_selectedModel!]);
+    if (models.isEmpty) {
+      _showMessage(_modelsError ?? AppStrings.emptyModels);
+      return;
+    }
+    setState(() {
+      _isProcessing = true;
+      _isSendingRequest = false;
+      _recognitionError = null;
+    });
+    try {
+      final cropped = await _cropper.cropImage(
+        sourcePath: sourcePath,
+        compressFormat: ImageCompressFormat.jpg,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: AppStrings.cropTitle,
+            lockAspectRatio: false,
+            hideBottomControls: false,
+            activeControlsWidgetColor: HydroColors.oceanTeal,
+          ),
+          IOSUiSettings(
+            title: AppStrings.cropTitle,
+            aspectRatioLockEnabled: false,
+            resetAspectRatioEnabled: true,
+          ),
+        ],
+      );
+      if (!mounted) return;
+      if (cropped == null) {
+        setState(() => _isProcessing = false);
+        return;
+      }
+      final bytes = await _compressImage(
+        await File(cropped.path).readAsBytes(),
+      );
+      if (!mounted) return;
+      setState(() => _processingMessage = AppStrings.sending);
+      await _runPrediction(bytes, models, compare: _isComparing);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is FormatException
+          ? AppStrings.invalidImage
+          : error is PlatformException
+          ? AppStrings.imageInputError
+          : apiErrorMessage(error);
+      setState(() {
+        _isProcessing = false;
+        _isSendingRequest = false;
+        _recognitionError = message;
+      });
+      _showMessage(message);
+    }
+  }
+
   Future<void> _showSettings() async {
     final newAddress = await showModalBottomSheet<String>(
       context: context,
@@ -435,16 +549,16 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text(AppStrings.clearHistoryTitle),
-        content: const Text(AppStrings.clearHistoryConfirmation),
+        title: Text(AppStrings.clearHistoryTitle),
+        content: Text(AppStrings.clearHistoryConfirmation),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(AppStrings.cancel),
+            child: Text(AppStrings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(AppStrings.clear),
+            child: Text(AppStrings.clear),
           ),
         ],
       ),
@@ -516,10 +630,25 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   Widget build(BuildContext context) {
     final verified = _history.where((entry) => entry.isVerified).toList();
     final correct = verified.where((entry) => entry.isCorrect).length;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(AppStrings.appTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.water_drop_rounded, color: HydroColors.oceanTeal),
+            const SizedBox(width: 7),
+            Text(
+              AppStrings.appTitle,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
         actions: [
+          TextButton(
+            onPressed: _toggleLanguage,
+            child: Text(AppStrings.languageCode == 'fr' ? 'EN' : 'FR'),
+          ),
           IconButton(
             onPressed: _showSettings,
             tooltip: AppStrings.settings,
@@ -528,57 +657,337 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            _buildModelSelector(),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: _isProcessing ? null : _takePhotoForSelectedModel,
-              icon: const Icon(Icons.camera_alt_outlined, size: 25),
-              label: const Text(AppStrings.takePhoto),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _isProcessing ? null : _selectGalleryForSelectedModel,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: const Text(AppStrings.gallery),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _isProcessing ? null : _compareAllModels,
-              icon: const Icon(Icons.compare_arrows),
-              label: const Text(AppStrings.compareAll),
-            ),
-            if (_isProcessing) ...[
-              const SizedBox(height: 20),
-              const Center(child: CircularProgressIndicator()),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  _processingMessage,
-                  style: Theme.of(context).textTheme.bodyLarge,
+        child: AnimatedSwitcher(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          switchInCurve: Curves.easeOutCubic,
+          child: KeyedSubtree(
+            key: ValueKey(_selectedTab),
+            child: switch (_selectedTab) {
+              0 => _buildHomePage(correct, verified.length),
+              1 => _buildScanPage(),
+              _ => _buildHistoryPage(correct, verified.length),
+            },
+          ),
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedTab,
+        onDestinationSelected: (index) => setState(() => _selectedTab = index),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: AppStrings.home,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.center_focus_weak_outlined),
+            selectedIcon: const Icon(Icons.center_focus_strong_rounded),
+            label: AppStrings.scan,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.history_rounded),
+            selectedIcon: const Icon(Icons.history_toggle_off_rounded),
+            label: AppStrings.history,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHomePage(int correct, int verified) {
+    final modelCount = _isLoadingModels ? '—' : '${_models.length}';
+    return ListView(
+      key: const ValueKey('home-page'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        HydroWaveHero(
+          height: 250,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: HydroColors.white.withValues(alpha: 0.86),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.water_drop_rounded,
+                      size: 18,
+                      color: HydroColors.oceanTeal,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      AppStrings.homeEyebrow,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: HydroColors.deepNavy,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 17),
+              Text(
+                AppStrings.homeTitle,
+                style: Theme.of(
+                  context,
+                ).textTheme.headlineSmall?.copyWith(fontSize: 28, height: 1.05),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                AppStrings.homeDescription,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: HydroColors.deepNavy,
+                  fontSize: 13,
                 ),
               ),
             ],
-            if (_sentImage != null) ...[
-              const SizedBox(height: 24),
-              _buildSentImage(),
-              const SizedBox(height: 20),
-              if (_recognitionError != null) _buildRecognitionError(),
-              if (_isComparing)
-                _buildComparison()
-              else if (_results.isNotEmpty)
-                _buildPredictionCard(_results.first),
-              const SizedBox(height: 16),
-              _buildActualValueField(),
-            ],
-            const SizedBox(height: 30),
-            _buildHistory(correct, verified.length),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => setState(() => _selectedTab = 1),
+          icon: const Icon(Icons.center_focus_strong_rounded),
+          label: Text(AppStrings.startScan),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _homeStatCard(
+                icon: Icons.water_drop_outlined,
+                value: '${_history.length}',
+                label: AppStrings.localReadings,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _homeStatCard(
+                icon: Icons.hub_outlined,
+                value: modelCount,
+                label: AppStrings.availableModels,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: verified == 0
+                ? Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_outlined,
+                        color: HydroColors.oceanTeal,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          AppStrings.noVerifiedHistory,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppStrings.verifiedAccuracy,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      LiquidFillProgress(
+                        value: correct / verified,
+                        label: AppStrings.precision,
+                        valueLabel:
+                            '${AppStrings.percentageLabel(correct / verified * 100)} · ${AppStrings.correctCountLabel(correct, verified)}',
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        if (_modelsError != null) ...[
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: _loadModels,
+            icon: const Icon(Icons.refresh),
+            label: Text(_modelsError!),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _homeStatCard({
+    required IconData icon,
+    required String value,
+    required String label,
+  }) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: HydroColors.oceanTeal),
+            const SizedBox(height: 9),
+            Text(
+              value,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontSize: 25),
+            ),
+            const SizedBox(height: 3),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildScanPage() {
+    return ListView(
+      key: const ValueKey('scan-page'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Text(
+          AppStrings.captureEyebrow,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: HydroColors.oceanTeal,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          AppStrings.captureTitle,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 5),
+        Text(
+          AppStrings.captureInstructions,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 15),
+        _buildModelSelector(),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _isProcessing ? null : _takePhotoForSelectedModel,
+          icon: const Icon(Icons.camera_alt_outlined, size: 23),
+          label: Text(AppStrings.takePhoto),
+        ),
+        const SizedBox(height: 9),
+        OutlinedButton.icon(
+          onPressed: _isProcessing ? null : _selectGalleryForSelectedModel,
+          icon: const Icon(Icons.photo_library_outlined),
+          label: Text(
+            _sentImage == null ? AppStrings.gallery : AppStrings.replaceImage,
+          ),
+        ),
+        const SizedBox(height: 9),
+        OutlinedButton.icon(
+          onPressed: _isProcessing ? null : _compareAllModels,
+          icon: const Icon(Icons.compare_arrows_rounded),
+          label: Text(AppStrings.compareAll),
+        ),
+        if (_isProcessing) ...[
+          const SizedBox(height: 14),
+          if (_isSendingRequest)
+            HydroDropLoader(label: AppStrings.sending)
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 10),
+                    Text(_processingMessage),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        if (_sentImage != null) ...[
+          const SizedBox(height: 18),
+          _buildSentImage(),
+          const SizedBox(height: 12),
+          if (_recognitionError != null) _buildRecognitionError(),
+          if (_isComparing)
+            _buildComparison()
+          else if (_results.isNotEmpty)
+            _buildPredictionCard(_results.first),
+          if (_isEditingCorrection) ...[
+            const SizedBox(height: 12),
+            _buildActualValueField(),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _saveCorrection,
+              icon: const Icon(Icons.save_outlined),
+              label: Text(AppStrings.saveCorrection),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildHistoryPage(int correct, int verified) {
+    return ListView(
+      key: const ValueKey('history-page'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Text(
+          AppStrings.history,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppStrings.historyLocalNotice,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 14),
+        _buildHistory(correct, verified),
+      ],
+    );
+  }
+
+  String _formatTimestamp(DateTime date) {
+    final local = date.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return AppStrings.languageCode == 'fr'
+        ? '$day/$month/${local.year} · $hour:$minute'
+        : '$month/$day/${local.year} · $hour:$minute';
+  }
+
+  List<HistoryEntry> get _filteredHistory {
+    final query = _historySearch.trim().toLowerCase();
+    if (query.isEmpty) return _history;
+    return _history
+        .where((entry) {
+          return entry.prediction.text.toLowerCase().contains(query) ||
+              entry.actualValue.toLowerCase().contains(query) ||
+              entry.prediction.model.name.toLowerCase().contains(query) ||
+              entry.prediction.model.id.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
   }
 
   Widget _buildModelSelector() {
@@ -607,7 +1016,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                   ),
                   TextButton(
                     onPressed: _loadModels,
-                    child: const Text(AppStrings.retry),
+                    child: Text(AppStrings.retry),
                   ),
                 ],
               )
@@ -621,7 +1030,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     vertical: 12,
                   ),
                 ),
-                hint: const Text(AppStrings.chooseModel),
+                hint: Text(AppStrings.chooseModel),
                 items: _models
                     .map(
                       (model) => DropdownMenuItem(
@@ -676,7 +1085,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             Expanded(child: Text(_recognitionError!)),
             TextButton(
               onPressed: _retryPrediction,
-              child: const Text(AppStrings.retry),
+              child: Text(AppStrings.retry),
             ),
           ],
         ),
@@ -688,9 +1097,20 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          AppStrings.cropImage,
-          style: Theme.of(context).textTheme.titleLarge,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                AppStrings.cropImage,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _isProcessing ? null : _adjustCrop,
+              icon: const Icon(Icons.crop),
+              label: Text(AppStrings.adjustCrop),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         ClipRRect(
@@ -722,7 +1142,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 14),
-            _readingText(result.text, actualValue, fontSize: 38),
+            HydroMeterDisplay(reading: result.text),
             const SizedBox(height: 12),
             if (result.text.length != 5 && result.text.length != 6)
               _lengthWarning(),
@@ -745,7 +1165,28 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     ? AppStrings.secondsLabel(result.durationMs! / 1000)
                     : AppStrings.millisecondsLabel(result.durationMs!),
               ),
-            if (isVerified) ...[const Divider(height: 24), _verdict(isCorrect)],
+            const Divider(height: 24),
+            if (isVerified)
+              _verdict(isCorrect)
+            else
+              Text(AppStrings.awaitingVerification),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _confirmReading(result.text),
+                  icon: const Icon(Icons.verified_outlined),
+                  label: Text(AppStrings.confirmReading),
+                ),
+                TextButton.icon(
+                  onPressed: _beginCorrection,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(AppStrings.correctReading),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -781,14 +1222,14 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 child: TextButton.icon(
                   onPressed: _isProcessing ? null : _retryPrediction,
                   icon: const Icon(Icons.refresh),
-                  label: const Text(AppStrings.retry),
+                  label: Text(AppStrings.retry),
                 ),
               ),
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                columns: const [
+                columns: [
                   DataColumn(label: Text(AppStrings.modelName)),
                   DataColumn(label: Text(AppStrings.prediction)),
                   DataColumn(
@@ -853,7 +1294,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                         ),
                         DataCell(
                           _actualController.text.trim().isEmpty
-                              ? const Text(AppStrings.notVerified)
+                              ? Text(AppStrings.notVerified)
                               : Text(
                                   result.text == _actualController.text.trim()
                                       ? AppStrings.correct
@@ -875,9 +1316,9 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     (entry) => DataRow(
                       cells: [
                         DataCell(_buildModelMetadata(entry.key, compact: true)),
-                        const DataCell(Text(AppStrings.notAvailable)),
-                        const DataCell(Text(AppStrings.notAvailable)),
-                        const DataCell(Text(AppStrings.notAvailable)),
+                        DataCell(Text(AppStrings.notAvailable)),
+                        DataCell(Text(AppStrings.notAvailable)),
+                        DataCell(Text(AppStrings.notAvailable)),
                         DataCell(
                           Text(
                             entry.value,
@@ -903,12 +1344,17 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       controller: _actualController,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,
-      onChanged: _updateActualValue,
-      decoration: const InputDecoration(
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(
+          _results.isNotEmpty ? _results.first.text.length : 5,
+        ),
+      ],
+      decoration: InputDecoration(
         labelText: AppStrings.actualValue,
         hintText: AppStrings.actualValueHint,
-        border: OutlineInputBorder(),
-        prefixIcon: Icon(Icons.edit_outlined),
+        border: const OutlineInputBorder(),
+        prefixIcon: const Icon(Icons.edit_outlined),
       ),
     );
   }
@@ -950,6 +1396,26 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(AppStrings.noVerifiedHistory),
           ),
+        TextField(
+          controller: _historySearchController,
+          onChanged: (value) => setState(() => _historySearch = value),
+          decoration: InputDecoration(
+            hintText: AppStrings.searchHistory,
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _historySearch.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: AppStrings.clear,
+                    onPressed: () {
+                      _historySearchController.clear();
+                      setState(() => _historySearch = '');
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
         if (_history.isEmpty)
           Card(
             child: Padding(
@@ -957,8 +1423,15 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               child: Text(AppStrings.noHistory),
             ),
           )
+        else if (_filteredHistory.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Text(AppStrings.noSearchResults),
+            ),
+          )
         else
-          ..._history.map(_buildHistoryEntry),
+          ..._filteredHistory.map(_buildHistoryEntry),
       ],
     );
   }
@@ -996,6 +1469,10 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     fontSize: 24,
                   ),
                   const SizedBox(height: 3),
+                  Text(
+                    _formatTimestamp(entry.createdAt),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   Text(entry.prediction.model.name),
                   if (entry.isVerified) ...[
                     Text(
@@ -1191,7 +1668,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
           TextField(
             controller: _controller,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: AppStrings.apiAddress,
               hintText: AppStrings.apiAddressHint,
               border: OutlineInputBorder(),
@@ -1206,7 +1683,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text(AppStrings.testConnection),
+                : Text(AppStrings.testConnection),
           ),
           if (_testMessage != null) ...[
             const SizedBox(height: 8),
@@ -1232,7 +1709,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
               }
               Navigator.pop(context, address);
             },
-            child: const Text(AppStrings.save),
+            child: Text(AppStrings.save),
           ),
         ],
       ),
