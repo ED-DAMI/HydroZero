@@ -28,9 +28,9 @@ There is no automatic full-meter detection. Cropping remains user-directed. The 
 | Flutter device discovery | Found Galaxy A16 (SM-A165F), Android 17/API 37, at 192.168.1.178:41081. Flutter also lists the same phone through its mDNS alias; use the explicit IP:port identifier. |
 | Flutter widget/API tests | 17 passed with flutter test --no-pub |
 | Flutter analyzer | No errors or warnings; 7 informational SDK deprecations. Command exits 1 because infos are reported as issues: four material.dart import notices and three TickerMode.of notices under this future Flutter SDK. |
-| Flutter Doctor | Android toolchain is blocked by the incomplete SDK platform. The run also reported pub.dev connection closure. Its pre-change report said Flutter/Dart were not on PATH; user-level PATH and Android SDK variables have now been configured for new terminals. |
+| Flutter Doctor | Latest run recognizes Flutter/Dart and the configured Android SDK variables, detects both wireless identifiers, and passes network-resource checks. Android remains blocked because API 36 is only an incomplete directory with no android.jar. Visual Studio is absent but is not required for Android mobile builds. |
 | Android SDK | platform-tools is installed (ADB 1.0.41/platform-tools 37.0.3). API 36 android.jar, Build Tools 36.0.0 and NDK 28.2.13676358 are missing. The android-36 folder is incomplete. |
-| SDK package install | sdkmanager 22.0 was run after license acceptance. It failed to fetch Google package manifests (IO exception) and could not resolve platforms;android-36. |
+| SDK package install | sdkmanager 22.0 was retried after Flutter Doctor network checks passed. It still repeatedly failed to fetch Google package manifests (IO exception) and could not resolve platforms;android-36; no packages were installed. |
 | APK build | Attempted flutter build apk --debug against the explicit phone ID. Gradle 9.1.0 wrapper download did not complete; the build was stopped after no progress. No APK was produced or installed. |
 | Phone UI | ADB sees the authorized phone. The latest screen capture showed its lock screen; I did not attempt to bypass the device lock. Camera/gallery permissions, app layout, animations and touch flow therefore remain unverified on-device. |
 
