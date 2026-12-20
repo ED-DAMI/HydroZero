@@ -1,171 +1,114 @@
-# HydroZero Mobile: Final Demonstration Handover
+# HydroZero Mobile — Final Demonstration Handover
 
-Verification date: 2026-12-20
+Updated: 2026-12-20
+Branch: feat/israe-mobile-ui
+Worktree: D:\Temp\HydroZero-israe-mobile-ui
 
-Branch: `feat/israe-mobile-ui`
+This document distinguishes code and widget-test evidence from Android runtime evidence. The Android application has not yet been installed because the local SDK platform/build tools and Gradle distribution could not be downloaded in this environment.
 
-This handover records the current mobile worktree and the checks actually run.
-It does not treat a successful Dart test run as Android or phone verification.
+## What the mobile app contains
 
-## What is present
+Mohamed's Flutter architecture and FastAPI contracts remain in place. The current mobile work adds:
 
-The inherited Flutter app remains a single scrollable recognition page. It has
-camera and gallery selection, a crop step, compressed JPEG upload, model
-selection from `GET /models`, a real `POST /predict` client, prediction review
-and correction, device-local history, CSV sharing, API address settings and a
-compare-all flow. These existing paths were preserved.
+- HydroZero branding and Clear Water theme tokens (navy, teal, aqua, coral, white), rounded cards and mobile-safe layouts.
+- Bilingual English/French interface strings, a Home/Scan/History navigation bar, and API settings.
+- Home wave animation, real-request-bound water-drop loader, reusable liquid-fill component and a five-wheel reading display. Motion has a reduced-motion presentation.
+- Camera/gallery acquisition, manual cropping, image compression, dynamic model selection from GET /models, actual POST /predict requests and compare-all requests.
+- Prediction review with leading zeroes preserved, model identity, available duration and score (clearly described as uncalibrated), confirmation/correction, local device history, history search and CSV sharing.
+- Connection, malformed-response, server, unavailable-model and empty-history states.
 
-The recent mobile changes make model catalogs dynamic, preserve backend model
-IDs, allow optional response scores and durations, report unavailable models,
-and show partial model-comparison outcomes without inventing a result. Model
-scores are explicitly labelled as uncalibrated when present.
+There is no automatic full-meter detection. Cropping remains user-directed. The reading history is stored on the device; it is not server-synced. The app currently uses the model IDs returned by the backend, without inventing availability.
 
-This checkout is not yet the full Clear Water / HydroFlow redesign: the app
-title is still “Lecture compteur”, the README still says ParkVision, the UI is
-French-only, and the application remains a single page. No custom wave, droplet,
-liquid-fill or digit-reveal animation was found in the Flutter implementation.
-These are visible limitations, not features verified by this handover.
+## Environment and verification evidence
 
-## Environment and automated checks
-
-| Check | Result |
+| Check | Observed result |
 | --- | --- |
-| Flutter | 3.50.3 stable |
-| Dart | 3.14.3 |
-| `flutter analyze` | Exit 1 from one informational deprecation at `lib/main.dart:4`; no errors or warnings reported |
-| `flutter analyze --no-fatal-infos` | Exit 0; the same deprecation remains |
-| `flutter test` | 13 passed |
-| Android devices / emulators | No Android device; no emulator sources found. Windows and Chrome are the only detected targets. |
-| Android SDK / ADB | The configured SDK directory has command-line tools only; `platform-tools/adb.exe` is absent. |
-| `flutter build apk --debug` | Blocked: Flutter reports “No Android SDK found.” No APK was generated. |
-| Python | Verified environment reports Python 3.11.9 |
-| `uv pip check` | Passed: 181 packages checked, all compatible |
-| Backend `pytest -q` | 250 passed, 1 failed in 219.45s. The existing `test_recorded_homepage_sample_is_in_validation_split` found the split row but failed because its referenced `train889.jpg` is absent from this worktree. No test or dataset was changed. |
+| Flutter / Dart | Flutter 3.50.3 stable; Dart 3.14.3 |
+| Java | JDK 21.0.2 |
+| Flutter device discovery | Found Galaxy A16 (SM-A165F), Android 17/API 37, at 192.168.1.178:41081. Flutter also lists the same phone through its mDNS alias; use the explicit IP:port identifier. |
+| Flutter widget/API tests | 17 passed with flutter test --no-pub |
+| Flutter analyzer | No errors or warnings; 7 informational SDK deprecations. Command exits 1 because infos are reported as issues: four material.dart import notices and three TickerMode.of notices under this future Flutter SDK. |
+| Flutter Doctor | Android toolchain is blocked by the incomplete SDK platform. The run also reported pub.dev connection closure. Its pre-change report said Flutter/Dart were not on PATH; user-level PATH and Android SDK variables have now been configured for new terminals. |
+| Android SDK | platform-tools is installed (ADB 1.0.41/platform-tools 37.0.3). API 36 android.jar, Build Tools 36.0.0 and NDK 28.2.13676358 are missing. The android-36 folder is incomplete. |
+| SDK package install | sdkmanager 22.0 was run after license acceptance. It failed to fetch Google package manifests (IO exception) and could not resolve platforms;android-36. |
+| APK build | Attempted flutter build apk --debug against the explicit phone ID. Gradle 9.1.0 wrapper download did not complete; the build was stopped after no progress. No APK was produced or installed. |
+| Phone UI | ADB sees the authorized phone. The latest screen capture showed its lock screen; I did not attempt to bypass the device lock. Camera/gallery permissions, app layout, animations and touch flow therefore remain unverified on-device. |
 
-The clean Python environment does not contain the `pip` module, so
-`python -m pip check` was unavailable. `uv pip check` provided the equivalent
-dependency consistency check and passed.
+The SDK and Gradle failures are download/environment blockers, not evidence that a successful Android build occurred.
 
-The Flutter analyzer currently reports this informational SDK deprecation:
-`package:flutter/material.dart` at `lib/main.dart:4` is deprecated by the
-installed Flutter 3.50.3 SDK. It was not changed as part of final verification.
+## Backend and model evidence
 
-## Model availability
+The existing service was available privately at 127.0.0.1:8000:
 
-An earlier local `TestClient` API catalog check exposed only these selectable
-models:
+- GET /health returned status ok.
+- GET /models returned crnn_ctc_56 and crnn_ctc_meilleur.
+- The final CNN V4 checkpoint is not registered in the inspected API catalog. Wheel CNN and Walid's model are also not selectable in this API snapshot. The written proposal is in mobile/docs/multi-model-backend-integration-proposal.md; backend ownership was preserved.
+- The ADB reverse mapping is set for the explicit device: tcp:8000 → tcp:8000. A prior phone-browser health request reached the private backend; this is connectivity evidence only, not Flutter end-to-end evidence.
+- A fresh host-side multipart POST /predict using the genuine validation image train889.jpg with crnn_ctc_meilleur returned HTTP 200 and text 00029. The response contained an uncalibrated model score and an API-reported duration of approximately 3,673 ms. This was backend inference from the host, not an inference performed by the Flutter app.
 
-- `crnn_ctc_56`
-- `crnn_ctc_meilleur`
+For the physical phone, set the app's API address to http://127.0.0.1:8000 while ADB reverse is active. The current default http://10.0.2.2:8000 is intended for an Android emulator.
 
-The Flutter client uses those IDs from the API response rather than hardcoding
-availability. A device-to-backend HTTP inference was **not** verified in this
-run.
+## Screenshots and recordings
 
-The final CNN Multi-head ResNet18 V4 checkpoint and configuration exist in the
-repository, but the inspected backend catalog does not register that checkpoint.
-The Wheel CNN is not registered with a verified config/reader contract, and
-Walid's inspected ViT variants do not have matching checkpoints in the checked
-repository snapshot. They must not be presented as available by the mobile app
-until their owners and the backend owner complete and verify registration. See
-[`multi-model-backend-integration-proposal.md`](multi-model-backend-integration-proposal.md).
+No genuine screenshot of the HydroZero app or animation recording is available because no APK was built or launched. A device lock-screen diagnostic capture was deliberately not presented as an app screenshot and is not included in the repository.
 
-## Launching the application
+## Run commands
 
-From a checkout with the locked project environment installed, start the
-backend in a private development network:
+After the SDK downloads work and the phone is manually unlocked:
 
-```powershell
-uv sync --locked
-uv run uvicorn app.api:app --host 0.0.0.0 --port 8000
-```
+~~~powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+& "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" --sdk_root="$env:ANDROID_HOME" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
 
-Do not port-forward this development service to the public internet. Keep the
-laptop firewall restricted to the private network used for the demo.
-
-In another PowerShell window:
-
-```powershell
-Set-Location mobile
+Set-Location D:\Temp\HydroZero-israe-mobile-ui\mobile
+flutter doctor -v
 flutter pub get
-flutter run
-```
-
-The default API address `http://10.0.2.2:8000` is for an Android emulator. On a
-physical phone, open Settings in the app and enter the laptop's private LAN
-address, for example `http://192.168.1.10:8000`. The phone and laptop must be on
-the same trusted Wi-Fi network and the backend must listen on an interface the
-phone can reach. `localhost` on the phone refers to the phone itself.
-
-For USB debugging, enable Developer options and USB debugging on the phone,
-connect it by USB, accept the computer authorization prompt on the phone, then
-check `adb devices` and run `flutter devices` before `flutter run`. This setup
-could not be completed or tested here because ADB and an Android device are
-unavailable.
-
-## APK status and installation
-
-No debug APK exists yet. Expected output after installing a valid Android SDK
-and successfully rebuilding is:
-
-```text
-mobile/build/app/outputs/flutter-apk/app-debug.apk
-```
-
-Build and install after ADB/device setup with:
-
-```powershell
-Set-Location mobile
+flutter test
+flutter analyze
 flutter build apk --debug
-adb install -r .\build\app\outputs\flutter-apk\app-debug.apk
-```
 
-The APK is only a client. Recognition still requires the FastAPI backend to be
-running and reachable from the phone. No signing credentials or release build
-were created.
+adb -s 192.168.1.178:41081 reverse tcp:8000 tcp:8000
+flutter run -d 192.168.1.178:41081
+~~~
 
-## Screenshots, recordings, and runtime checks
+The backend is private and should stay bound to 127.0.0.1. Start it from the mobile project root with the verified local Python environment:
 
-No genuine Android screenshots or recordings were captured. There was no
-Android device or emulator to launch the app on, and the APK build was blocked
-by the missing Android SDK components. Consequently, camera/gallery
-permissions, cropping on-device, touch layout, keyboard behavior, language
-switching, animations, reduced-motion behavior, live inference, confirmation,
-history sharing, and network interruption were not end-to-end verified here.
-Compilation and widget tests are not substitutes for those checks.
+~~~powershell
+Set-Location D:\Temp\HydroZero-israe-mobile-ui
+& D:\Documents\S5\traitement_dimage\Project_Hydro_zero\.venv-clean\Scripts\python.exe -m uvicorn app.api:app --host 127.0.0.1 --port 8000
+~~~
 
-## Local commits and worktree protection
+If port 8000 is already occupied, check GET /health before starting another server. After the app opens, set its API address to http://127.0.0.1:8000, choose an actually listed model, select a genuine validation image, crop its digit row, and perform the request. Do not infer that a successful build or host-side API call proves this phone workflow.
 
-Task 5 changes already committed locally:
+## Git and preserved files
 
-- `4f454caedd73019b56f64d26340c3f686f864b59` — dynamic multi-model API catalogs and tests.
-- `53135e7265aa7c068002a952e3d6cbc39f20006f` — refreshed model availability evidence.
-- `feb4a8b5c434fc3aac03eb093a828d6c1811861a` — accurately label model-comparison failures.
+Work remains on feat/israe-mobile-ui. No push or merge was performed.
 
-Earlier local mobile design/motion notes:
+The verified Task 5 commits remain in history. The current uncommitted feature changes are scoped to mobile sources, tests, manifest, package description and this handover. The pre-existing mobile/pubspec.lock working-tree change is intentionally excluded from the commit. No SDK files, checkpoint, dataset, APK, screenshot, credential or cache is to be staged.
+## APK artifact and installation
 
-- `9ead2d19741c46f3fae5b498cb9adf2072474cf2` — Clear Water UI implementation notes.
-- `ebe71717a2eb72581daa42bdc5b748acc25dff48` — HydroFlow motion design notes.
+Expected APK path after a successful build:
 
-This handover is committed separately from feature and environment files. No SDK,
-cache, APK, screenshot, credential, dataset, or checkpoint is included. The
-pre-existing unstaged `mobile/pubspec.lock` change was deliberately left out.
+~~~text
+mobile/build/app/outputs/flutter-apk/app-debug.apk
+~~~
 
-## Final status
+That file does not currently exist, so there is no APK size to report. Once the SDK and Gradle downloads succeed:
 
-- **Implemented and automated-tested:** dynamic API-driven model catalog,
-  prediction request handling, optional fields, error reporting, comparison
-  behavior, serialization/history compatibility and model disagreement helper.
-- **Verified in this run:** Flutter tests, Python dependency consistency, and
-  the full Python suite result (including its missing-image failure).
-- **Blocked:** Android APK build and all physical/emulator end-to-end and visual
-  checks, pending a complete Android SDK and an Android device or AVD.
-- **Pending team integration:** backend registration for the final V4 CNN,
-  verified Wheel CNN registration, and Walid's selected ViT checkpoint and
-  inference contract.
+~~~powershell
+Set-Location D:\Temp\HydroZero-israe-mobile-ui\mobile
+flutter build apk --debug
+adb -s 192.168.1.178:41081 install -r .\build\app\outputs\flutter-apk\app-debug.apk
+~~~
 
-The immediate next demonstration prerequisite is to install Android SDK
-platform-tools, an Android platform/build-tools version supported by the
-Flutter Gradle project, and an emulator image or connect a physical Android
-phone. Then rerun `flutter doctor -v`, build the APK, and perform the listed
-device workflows against the private laptop backend.
+The debug APK is only the mobile client and still needs the private FastAPI service.
+
+## Earlier local mobile commits retained
+
+- 4f454caedd73019b56f64d26340c3f686f864b59 — dynamic multi-model API catalogs and tests.
+- 53135e7265aa7c068002a952e3d6cbc39f20006f — refreshed model availability evidence.
+- feb4a8b5c434fc3aac03eb093a828d6c1811861a — accurately label model-comparison failures.
+- 5b8270849735afb4893f053b44f63d4ad72a7bf0 — prior demonstration handover.
+
+The newly completed Clear Water, recognition and motion changes are committed separately after their verification. No remote branch was pushed or merged.
