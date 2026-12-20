@@ -875,7 +875,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     (entry) => DataRow(
                       cells: [
                         DataCell(_buildModelMetadata(entry.key, compact: true)),
-                        const DataCell(Text(AppStrings.modelUnavailable)),
+                        const DataCell(Text(AppStrings.notAvailable)),
                         const DataCell(Text(AppStrings.notAvailable)),
                         const DataCell(Text(AppStrings.notAvailable)),
                         DataCell(
