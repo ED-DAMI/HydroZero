@@ -92,3 +92,36 @@ reported one informational deprecated Material import, and the APK build
 stopped because Android SDK packages were missing. See the task report for the
 exact setup commands and the distinction between backend smoke testing and
 Flutter-to-backend end-to-end verification.
+
+## HydroFlow motion reference and implementation notes
+
+The supplied `Screen Recording 2026-12-20 131454.mp4` is a 4.3-second,
+30-fps visual concept. Sampled frames show a centered HydroZero drop, expanding
+concentric rings, a pale aqua field, and layered waves along the bottom. The
+recording is treated as design reference only; it is not a runtime capture of
+the current Flutter app.
+
+After the build gate passes, implement motion with Flutter primitives and no
+additional animation package:
+
+- Draw two or three restrained, offset wave layers with `CustomPainter`; use
+  one repeating controller for phase and repaint only the wave painter.
+- Tie the scan loader to the existing `_isProcessing` request state. Animate a
+  falling drop into expanding rings and dispose/pause its controller when the
+  request ends, the route is inactive, reduced motion is requested, or the app
+  is backgrounded.
+- Reveal only the actual returned string with keyed digit fade/slide transitions.
+  Do not create rolling placeholder values. Keep the original prediction string
+  unchanged during any human correction.
+- Implement liquid fill as a reusable component only for a known proportion.
+  Unknown request duration remains an indeterminate loader and has no invented
+  percentage.
+- Respect `MediaQuery` animation preferences and app lifecycle. With reduced
+  motion enabled, present a stable drop/ripple composition without continuous
+  movement.
+
+Focused verification should cover animation controller disposal, reduced-motion
+rendering, request start/finish/failure transitions, unchanged five-character
+prediction rendering, and genuine runtime captures on an Android device. No
+motion code or runtime capture has been added yet because the baseline APK build
+and device verification remain blocked.
