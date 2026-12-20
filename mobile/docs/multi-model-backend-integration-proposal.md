@@ -1,7 +1,7 @@
 # HydroZero mobile multi-model integration proposal
 
 **Status:** frontend compatibility implemented; backend changes proposed for owner review only.
-**Evidence checked:** local `feat/israe-mobile-ui` worktree on 2026-12-20. The GitHub remote could not be reached (`git ls-remote` failed to connect to `github.com:443`), so the remote branch observations below use cached refs last recorded on 2026-12-19 and are not claimed as current remote state.
+**Evidence checked:** local `feat/israe-mobile-ui` worktree plus refreshed GitHub references on 2026-12-20. The current `origin/develop` tip is `e15cb88658ea04ce1f7d9e4277b5c17125a03741`; the refreshed `origin/vit_multihead_walid` tip is `7169e4a2463c51b2142e2874eace7e6e49730202`. A matching Asmae/Wheel branch was not listed by the live remote-head query; its previously cached local reference is not treated as a current remote branch.
 
 ## Current API evidence
 
@@ -23,8 +23,8 @@ These are the only models currently selectable by the mobile client. The mobile 
 | --- | --- | --- | --- |
 | Mohamed — CRNN + CTC | `configs/crnn_ctc.yaml`, `src/models/crnn_ctc_legacy.py`, `models/CRNN_CTC_56.pt`, `models/CRNN_CTC_meilleur.pt`; both IDs are explicit in `app/api.py::CHECKPOINT_MODELS` | **Yes:** `crnn_ctc_56`, `crnn_ctc_meilleur` | None for listing and prediction in this API snapshot |
 | Israe — CNN Multi-head ResNet18 (V4) | `configs/cnn_multihead_strong_aspect_40ep.yaml`, `src/models/cnn_multihead.py`, `models/cnn_multihead_strong_aspect_40ep.pt`; checkpoint is 44,897,987 bytes and has SHA-256 `875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222` | **No** | The API catalog has no explicit final V4 entry. Generic discovery uses the YAML's `model.name` (`cnn_multihead`) and looks for `models/cnn_multihead.pt`, which is a different, absent file in this checkout. The existing generic CNN checkpoint must not be substituted. |
-| Asmae — Wheel CNN | `src/models/wheel_cnn.py`, tracked `models/wheel_cnn.pt`; cached `origin/feat/asmae-wheel-cnn` ref at `f9595b9ec73716848adac74d2da8ab04afb5cd7b` includes Wheel CNN work and experiment artifacts | **No** | No `wheel_cnn` configuration is present in this checkout, and `src/models/factory.py::build_reader` has no `wheel_cnn` case. A checkpoint alone is not enough to establish the preprocessing and reader contract. |
-| Walid — ViT variants | `src/models/vit_multihead.py`, `src/models/vit_queries.py`, `configs/vit_multihead.yaml`, and `configs/vit_queries.yaml`; cached `origin/vit_multihead_walid` ref at `85535266e549977817ea87002360251fca133bc0` includes ViT work | **No** | Neither `models/vit_multihead.pt` nor `models/vit_queries.pt` is present in this checkout or the inspected cached branch tree. Walid should identify the intended variant and provide its matching verified checkpoint before it is advertised as available. |
+| Asmae — Wheel CNN | `src/models/wheel_cnn.py`, tracked `models/wheel_cnn.pt`; the formerly cached local `origin/feat/asmae-wheel-cnn` ref was `f9595b9ec73716848adac74d2da8ab04afb5cd7b` | **No** | The refreshed remote-head query returned no branch matching `asmae` or `wheel`. No `wheel_cnn` configuration is present in this checkout, and `src/models/factory.py::build_reader` has no `wheel_cnn` case. A checkpoint alone is not enough to establish the preprocessing and reader contract. |
+| Walid — ViT variants | `src/models/vit_multihead.py`, `src/models/vit_queries.py`, `configs/vit_multihead.yaml`, and `configs/vit_queries.yaml`; refreshed `origin/vit_multihead_walid` tip is `7169e4a2463c51b2142e2874eace7e6e49730202` | **No** | Neither `models/vit_multihead.pt` nor `models/vit_queries.pt` is present in the refreshed branch tree. Walid should identify the intended variant and provide its matching verified checkpoint before it is advertised as available. |
 
 The API source has reader-factory support for `cnn_multihead`, `vit_multihead`, and `vit_queries`, but support in the factory does not by itself make a model available: the catalog must resolve a matching configuration and checkpoint, and the chosen ID must load successfully.
 
@@ -85,6 +85,6 @@ Focused files:
 - `mobile/lib/main.dart` — dynamic selector metadata, sequential comparison, partial failure display and retry.
 - `mobile/test/api_client_test.dart` and `mobile/test/models_test.dart` — dynamic/empty/duplicate catalogs, ID selection and request preservation, optional response fields, unavailable/server/network errors, leading-zero history and disagreement logic.
 
-## Remote-state limitation
+## Remote-state notes
 
-On 2026-12-20, `git ls-remote origin refs/heads/develop refs/heads/feat/asmae-wheel-cnn refs/heads/vit_multihead_walid` failed because this environment could not connect to GitHub on port 443. The commit IDs above are cached local remote-tracking refs, not a fresh remote fetch. Recheck those branch tips with GitHub connectivity before any integration decision.
+The remote connection was intermittent during this check. A read-only fetch later refreshed `develop` and `vit_multihead_walid`, and the branch tree was inspected at the hashes recorded above. The live head query showed no matching Asmae/Wheel branch name. Recheck connectivity and confirm Asmae's intended source branch with her before a backend integration change.
