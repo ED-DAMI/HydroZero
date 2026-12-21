@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'hydro_theme.dart';
+import 'hydro_logo.dart';
 
 class HydroWaveHero extends StatefulWidget {
   const HydroWaveHero({required this.child, this.height = 210, super.key});
@@ -47,7 +48,9 @@ class _HydroWaveHeroState extends State<HydroWaveHero>
 
   void _syncAnimation() {
     if (!mounted) return;
-    if (_reducedMotion || !_appActive || !TickerMode.of(context)) {
+    if (_reducedMotion ||
+        !_appActive ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
       _controller.repeat();
@@ -203,7 +206,9 @@ class _HydroDropLoaderState extends State<HydroDropLoader>
 
   void _syncAnimation() {
     if (!mounted) return;
-    if (_reducedMotion || !_appActive || !TickerMode.of(context)) {
+    if (_reducedMotion ||
+        !_appActive ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
       _controller.repeat();
@@ -227,8 +232,10 @@ class _HydroDropLoaderState extends State<HydroDropLoader>
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           child: Row(
             children: [
+              const HydroScanMark(size: 36, semanticsLabel: null),
+              const SizedBox(width: 6),
               SizedBox(
-                width: 78,
+                width: 46,
                 height: 62,
                 child: AnimatedBuilder(
                   animation: _controller,
@@ -240,7 +247,7 @@ class _HydroDropLoaderState extends State<HydroDropLoader>
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   widget.label,
@@ -390,7 +397,9 @@ class _LiquidFillProgressState extends State<LiquidFillProgress>
 
   void _syncAnimation() {
     if (!mounted) return;
-    if (_reducedMotion || !_appActive || !TickerMode.of(context)) {
+    if (_reducedMotion ||
+        !_appActive ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
       _controller.repeat();

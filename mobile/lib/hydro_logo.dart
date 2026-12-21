@@ -1,0 +1,324 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'app_strings.dart';
+import 'hydro_theme.dart';
+
+/// HydroZero's scanner-and-droplet mark. The mark contains no text.
+class HydroScanMark extends StatelessWidget {
+  const HydroScanMark({
+    this.size = 40,
+    this.scanPosition = 0.5,
+    this.semanticsLabel = 'HydroZero scanner logo',
+    super.key,
+  });
+
+  final double size;
+  final double scanPosition;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _HydroScanPainter(scanPosition: scanPosition),
+        ),
+      ),
+    );
+  }
+}
+
+class _HydroScanPainter extends CustomPainter {
+  const _HydroScanPainter({required this.scanPosition});
+
+  final double scanPosition;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = math.min(size.width, size.height);
+    final left = (size.width - unit) / 2;
+    final top = (size.height - unit) / 2;
+    final rect = Rect.fromLTWH(left, top, unit, unit);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(unit * 0.235)),
+      Paint()..color = HydroColors.deepNavy,
+    );
+
+    final bracketPaint = Paint()
+      ..color = HydroColors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = unit * 0.055
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final bracketPath = Path()
+      ..moveTo(left + unit * 0.36, top + unit * 0.27)
+      ..lineTo(left + unit * 0.29, top + unit * 0.27)
+      ..quadraticBezierTo(
+        left + unit * 0.245,
+        top + unit * 0.27,
+        left + unit * 0.245,
+        top + unit * 0.315,
+      )
+      ..lineTo(left + unit * 0.245, top + unit * 0.39)
+      ..moveTo(left + unit * 0.64, top + unit * 0.27)
+      ..lineTo(left + unit * 0.71, top + unit * 0.27)
+      ..quadraticBezierTo(
+        left + unit * 0.755,
+        top + unit * 0.27,
+        left + unit * 0.755,
+        top + unit * 0.315,
+      )
+      ..lineTo(left + unit * 0.755, top + unit * 0.39)
+      ..moveTo(left + unit * 0.245, top + unit * 0.61)
+      ..lineTo(left + unit * 0.245, top + unit * 0.685)
+      ..quadraticBezierTo(
+        left + unit * 0.245,
+        top + unit * 0.73,
+        left + unit * 0.29,
+        top + unit * 0.73,
+      )
+      ..lineTo(left + unit * 0.36, top + unit * 0.73)
+      ..moveTo(left + unit * 0.755, top + unit * 0.61)
+      ..lineTo(left + unit * 0.755, top + unit * 0.685)
+      ..quadraticBezierTo(
+        left + unit * 0.755,
+        top + unit * 0.73,
+        left + unit * 0.71,
+        top + unit * 0.73,
+      )
+      ..lineTo(left + unit * 0.64, top + unit * 0.73);
+    canvas.drawPath(bracketPath, bracketPaint);
+
+    final drop = Path()
+      ..moveTo(left + unit * 0.5, top + unit * 0.335)
+      ..cubicTo(
+        left + unit * 0.455,
+        top + unit * 0.405,
+        left + unit * 0.395,
+        top + unit * 0.47,
+        left + unit * 0.395,
+        top + unit * 0.535,
+      )
+      ..cubicTo(
+        left + unit * 0.395,
+        top + unit * 0.605,
+        left + unit * 0.44,
+        top + unit * 0.655,
+        left + unit * 0.5,
+        top + unit * 0.655,
+      )
+      ..cubicTo(
+        left + unit * 0.56,
+        top + unit * 0.655,
+        left + unit * 0.605,
+        top + unit * 0.605,
+        left + unit * 0.605,
+        top + unit * 0.535,
+      )
+      ..cubicTo(
+        left + unit * 0.605,
+        top + unit * 0.47,
+        left + unit * 0.545,
+        top + unit * 0.405,
+        left + unit * 0.5,
+        top + unit * 0.335,
+      )
+      ..close();
+    canvas.drawPath(drop, Paint()..color = HydroColors.mintTeal);
+
+    final y = top + unit * scanPosition.clamp(0.31, 0.69);
+    canvas.drawLine(
+      Offset(left + unit * 0.32, y),
+      Offset(left + unit * 0.68, y),
+      Paint()
+        ..color = HydroColors.coral
+        ..strokeWidth = unit * 0.025
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HydroScanPainter oldDelegate) =>
+      oldDelegate.scanPosition != scanPosition;
+}
+
+/// Brief in-app splash shown while local preferences and the model catalog
+/// initialize. The scanner animation is decorative, not model inference.
+class HydroBrandSplash extends StatefulWidget {
+  const HydroBrandSplash({required this.onFinished, super.key});
+
+  final VoidCallback onFinished;
+
+  @override
+  State<HydroBrandSplash> createState() => _HydroBrandSplashState();
+}
+
+class _HydroBrandSplashState extends State<HydroBrandSplash>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1700),
+  );
+  bool _reducedMotion = false;
+  bool _appActive = true;
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appActive =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _controller.addStatusListener(_handleStatus);
+    _controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reducedMotion) {
+      _controller.value = 1;
+      _finish();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    if (_reducedMotion) return;
+    if (!_appActive) {
+      _controller.stop(canceled: false);
+    } else if (!_finished) {
+      _controller.forward();
+    }
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _finish();
+  }
+
+  void _finish() {
+    if (_finished || !mounted) return;
+    _finished = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onFinished();
+    });
+  }
+
+  double _interval(double value, double start, double end) =>
+      Curves.easeOut.transform(((value - start) / (end - start)).clamp(0, 1));
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: HydroColors.softAqua,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Positioned.fill(
+            child: CustomPaint(painter: _SplashWavesPainter()),
+          ),
+          SafeArea(
+            child: Center(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  final value = _controller.value;
+                  final scanT = _reducedMotion
+                      ? 0.5
+                      : Curves.easeInOut.transform((value / 0.53).clamp(0, 1));
+                  final scanPosition = _reducedMotion
+                      ? 0.5
+                      : 0.32 +
+                            0.36 * (0.5 - 0.5 * math.cos(scanT * math.pi * 2));
+                  final brand = _reducedMotion
+                      ? 1.0
+                      : _interval(value, 0.43, 0.68);
+                  final slogan = _reducedMotion
+                      ? 1.0
+                      : _interval(value, 0.57, 0.8);
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HydroScanMark(size: 112, scanPosition: scanPosition),
+                      const SizedBox(height: 16),
+                      Opacity(
+                        opacity: brand,
+                        child: Transform.translate(
+                          offset: Offset(0, 9 * (1 - brand)),
+                          child: Text(
+                            AppStrings.appTitle,
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(fontSize: 32, letterSpacing: -0.8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Opacity(
+                        opacity: slogan,
+                        child: Text(
+                          AppStrings.slogan,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: HydroColors.oceanTeal,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SplashWavesPainter extends CustomPainter {
+  const _SplashWavesPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final waves = <(Color, double, double)>[
+      (HydroColors.aquaBlue.withValues(alpha: 0.34), 0.84, 0.035),
+      (HydroColors.oceanTeal.withValues(alpha: 0.27), 0.91, 0.03),
+    ];
+    for (final (color, baseline, amplitude) in waves) {
+      final path = Path()..moveTo(0, size.height * baseline);
+      for (double x = 0; x <= size.width; x += 5) {
+        final y =
+            size.height * baseline +
+            math.sin((x / size.width) * math.pi * 2 + 0.8) *
+                size.height *
+                amplitude;
+        path.lineTo(x, y);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      canvas.drawPath(path, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

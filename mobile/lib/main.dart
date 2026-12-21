@@ -1,17 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'app_strings.dart';
+import 'meter_crop_screen.dart';
 import 'hydro_motion.dart';
+import 'hydro_logo.dart';
 import 'hydro_theme.dart';
 import 'models.dart';
 
@@ -42,6 +43,7 @@ class _MeterReviewAppState extends State<MeterReviewApp> {
       title: AppStrings.appTitle,
       debugShowCheckedModeBanner: false,
       locale: Locale(_languageCode),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('fr'), Locale('en')],
       theme: HydroTheme.light(),
       home: MeterReviewPage(onLanguageChanged: _setLanguage),
@@ -62,10 +64,12 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   static const _apiAddressKey = 'api_address';
   static const _historyKey = 'reading_history';
   static const _languageKey = 'language_code';
+  static const _pendingCaptureKey = 'pending_capture';
+  static const _pendingModelIdsKey = 'pending_capture_model_ids';
+  static const _pendingCompareKey = 'pending_capture_compare';
   static const _defaultApiAddress = 'http://10.0.2.2:8000';
 
   final _picker = ImagePicker();
-  final _cropper = ImageCropper();
   final _actualController = TextEditingController();
   final _historySearchController = TextEditingController();
   final _history = <HistoryEntry>[];
@@ -79,6 +83,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   Map<ModelOption, String> _comparisonFailures = {};
   Uint8List? _sentImage;
   String? _sourceImagePath;
+  bool _showBrandSplash = true;
   bool _isLoadingModels = true;
   bool _isProcessing = false;
   bool _isSendingRequest = false;
@@ -106,8 +111,9 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Future<void> _initialize() async {
+    SharedPreferences? preferences;
     try {
-      final preferences = await SharedPreferences.getInstance();
+      preferences = await SharedPreferences.getInstance();
       _apiAddress = preferences.getString(_apiAddressKey) ?? _defaultApiAddress;
       final savedLanguage = preferences.getString(_languageKey);
       if (savedLanguage == 'en' || savedLanguage == 'fr') {
@@ -126,9 +132,76 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       setState(() {});
     }
     await _loadModels();
+    if (preferences != null) {
+      await _recoverLostImage(preferences);
+    }
     if (_startupError != null && mounted) {
       _showMessage(_startupError!);
     }
+  }
+
+  Future<void> _clearPendingCapture(SharedPreferences preferences) async {
+    await preferences.remove(_pendingCaptureKey);
+    await preferences.remove(_pendingModelIdsKey);
+    await preferences.remove(_pendingCompareKey);
+  }
+
+  Future<void> _recoverLostImage(SharedPreferences preferences) async {
+    final wasPicking = preferences.getBool(_pendingCaptureKey) ?? false;
+    LostDataResponse lostData;
+    try {
+      lostData = await _picker.retrieveLostData();
+    } on PlatformException {
+      if (wasPicking) await _clearPendingCapture(preferences);
+      return;
+    }
+    if (!wasPicking) return;
+
+    if (!lostData.isEmpty) {
+      final files = lostData.files;
+      final modelIds =
+          preferences.getStringList(_pendingModelIdsKey) ?? const [];
+      final compare = preferences.getBool(_pendingCompareKey) ?? false;
+      await _clearPendingCapture(preferences);
+      if (lostData.exception != null || files == null || files.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _selectedTab = 1;
+            _isProcessing = false;
+            _recognitionError = AppStrings.imageInputError;
+          });
+        }
+        return;
+      }
+
+      final selectedModels = modelIds
+          .map((id) => findModelById(_models, id))
+          .whereType<ModelOption>()
+          .toList(growable: false);
+      if (selectedModels.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _selectedTab = 1;
+            _isProcessing = false;
+            _recognitionError = AppStrings.modelUnavailable;
+          });
+          _showMessage(AppStrings.modelUnavailable);
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _selectedTab = 1;
+          _isProcessing = true;
+          _processingMessage = AppStrings.preparingImage;
+        });
+      }
+      await _processPickedImage(files.first, selectedModels, compare: compare);
+      return;
+    }
+
+    // A previous picker was canceled or Android returned without a file.
+    if (wasPicking) await _clearPendingCapture(preferences);
   }
 
   ApiClient get _api => _apiClient;
@@ -187,13 +260,66 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       _isProcessing = true;
       _processingMessage = AppStrings.preparingImage;
     });
+    SharedPreferences? preferences;
     try {
-      final picked = await _picker.pickImage(source: source);
+      preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_pendingCaptureKey, true);
+      await preferences.setStringList(
+        _pendingModelIdsKey,
+        modelsToUse.map((model) => model.id).toList(growable: false),
+      );
+      await preferences.setBool(_pendingCompareKey, models != null);
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        imageQuality: 92,
+      );
+      await _clearPendingCapture(preferences);
       if (!mounted) return;
       if (picked == null) {
         setState(() => _isProcessing = false);
         return;
       }
+      await _processPickedImage(picked, modelsToUse, compare: models != null);
+    } catch (error) {
+      if (preferences != null) {
+        try {
+          await _clearPendingCapture(preferences);
+        } catch (_) {
+          // The pending marker is harmless and is cleared on the next launch.
+        }
+      }
+      final message = error is FormatException || error is FileSystemException
+          ? AppStrings.invalidImage
+          : error is PlatformException
+          ? _imagePickerError(error)
+          : apiErrorMessage(error);
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _recognitionError = message;
+        });
+        _showMessage(message);
+      }
+    }
+  }
+
+  String _imagePickerError(PlatformException error) {
+    final code = error.code.toLowerCase();
+    if (code.contains('denied') || code.contains('permission')) {
+      return AppStrings.imagePermissionDenied;
+    }
+    return AppStrings.imageInputError;
+  }
+
+  Future<void> _processPickedImage(
+    XFile picked,
+    List<ModelOption> models, {
+    required bool compare,
+  }) async {
+    if (!mounted) return;
+    try {
       setState(() {
         _sourceImagePath = picked.path;
         _results = [];
@@ -202,44 +328,46 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
         _sentImage = null;
         _isSendingRequest = false;
         _isEditingCorrection = false;
-        _isComparing = models != null;
+        _isComparing = compare;
+        if (!compare && models.isNotEmpty) _selectedModel = models.first;
         _activeHistoryIds.clear();
         _actualController.clear();
       });
-      final cropped = await _cropper.cropImage(
-        sourcePath: picked.path,
-        compressFormat: ImageCompressFormat.jpg,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: AppStrings.cropTitle,
-            lockAspectRatio: false,
-            hideBottomControls: false,
-            activeControlsWidgetColor: Theme.of(context).colorScheme.primary,
-          ),
-          IOSUiSettings(
+      final originalBytes = await File(picked.path).readAsBytes();
+      if (originalBytes.isEmpty || originalBytes.length > 32 * 1024 * 1024) {
+        throw const FormatException('Image is empty or too large.');
+      }
+      if (img.decodeImage(originalBytes) == null) {
+        throw const FormatException('Unsupported image data.');
+      }
+      if (!mounted) return;
+      final cropped = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (context) => MeterCropScreen(
+            imageBytes: originalBytes,
             title: AppStrings.cropTitle,
-            aspectRatioLockEnabled: false,
-            resetAspectRatioEnabled: true,
+            instructions: AppStrings.cropInstructions,
+            resetLabel: AppStrings.resetCrop,
+            cancelLabel: AppStrings.cancel,
+            applyLabel: AppStrings.applyCrop,
+            failedLabel: AppStrings.invalidImage,
           ),
-        ],
+        ),
       );
       if (!mounted) return;
       if (cropped == null) {
         setState(() => _isProcessing = false);
         return;
       }
-      final imageBytes = await _compressImage(
-        await File(cropped.path).readAsBytes(),
-      );
+      final imageBytes = _compressImage(cropped);
       if (!mounted) return;
       setState(() => _processingMessage = AppStrings.sending);
-      await _runPrediction(imageBytes, modelsToUse, compare: models != null);
+      await _runPrediction(imageBytes, models, compare: compare);
     } catch (error) {
       if (mounted) {
-        final message = error is FormatException
+        final message = error is FormatException || error is FileSystemException
             ? AppStrings.invalidImage
-            : error is PlatformException
-            ? AppStrings.imageInputError
             : apiErrorMessage(error);
         setState(() {
           _isProcessing = false;
@@ -250,7 +378,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     }
   }
 
-  Future<Uint8List> _compressImage(Uint8List source) async {
+  Uint8List _compressImage(Uint8List source) {
     final decoded = img.decodeImage(source);
     if (decoded == null) {
       throw const FormatException('Image decode failed');
@@ -468,31 +596,31 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       _recognitionError = null;
     });
     try {
-      final cropped = await _cropper.cropImage(
-        sourcePath: sourcePath,
-        compressFormat: ImageCompressFormat.jpg,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: AppStrings.cropTitle,
-            lockAspectRatio: false,
-            hideBottomControls: false,
-            activeControlsWidgetColor: HydroColors.oceanTeal,
-          ),
-          IOSUiSettings(
+      final sourceBytes = await File(sourcePath).readAsBytes();
+      if (sourceBytes.isEmpty || sourceBytes.length > 32 * 1024 * 1024) {
+        throw const FormatException('Image is empty or too large.');
+      }
+      if (!mounted) return;
+      final cropped = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (context) => MeterCropScreen(
+            imageBytes: sourceBytes,
             title: AppStrings.cropTitle,
-            aspectRatioLockEnabled: false,
-            resetAspectRatioEnabled: true,
+            instructions: AppStrings.cropInstructions,
+            resetLabel: AppStrings.resetCrop,
+            cancelLabel: AppStrings.cancel,
+            applyLabel: AppStrings.applyCrop,
+            failedLabel: AppStrings.invalidImage,
           ),
-        ],
+        ),
       );
       if (!mounted) return;
       if (cropped == null) {
         setState(() => _isProcessing = false);
         return;
       }
-      final bytes = await _compressImage(
-        await File(cropped.path).readAsBytes(),
-      );
+      final bytes = _compressImage(cropped);
       if (!mounted) return;
       setState(() => _processingMessage = AppStrings.sending);
       await _runPrediction(bytes, models, compare: _isComparing);
@@ -631,68 +759,79 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     final verified = _history.where((entry) => entry.isVerified).toList();
     final correct = verified.where((entry) => entry.isCorrect).length;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.water_drop_rounded, color: HydroColors.oceanTeal),
-            const SizedBox(width: 7),
-            Text(
-              AppStrings.appTitle,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: AppBar(
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const HydroScanMark(size: 36),
+                const SizedBox(width: 7),
+                Text(
+                  AppStrings.appTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ],
             ),
-          ],
+            actions: [
+              TextButton(
+                onPressed: _toggleLanguage,
+                child: Text(AppStrings.languageCode == 'fr' ? 'EN' : 'FR'),
+              ),
+              IconButton(
+                onPressed: _showSettings,
+                tooltip: AppStrings.settings,
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: AnimatedSwitcher(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              child: KeyedSubtree(
+                key: ValueKey(_selectedTab),
+                child: switch (_selectedTab) {
+                  0 => _buildHomePage(correct, verified.length),
+                  1 => _buildScanPage(),
+                  _ => _buildHistoryPage(correct, verified.length),
+                },
+              ),
+            ),
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _selectedTab,
+            onDestinationSelected: (index) =>
+                setState(() => _selectedTab = index),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home_rounded),
+                label: AppStrings.home,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.center_focus_weak_outlined),
+                selectedIcon: const Icon(Icons.center_focus_strong_rounded),
+                label: AppStrings.scan,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.history_rounded),
+                selectedIcon: const Icon(Icons.history_toggle_off_rounded),
+                label: AppStrings.history,
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: _toggleLanguage,
-            child: Text(AppStrings.languageCode == 'fr' ? 'EN' : 'FR'),
-          ),
-          IconButton(
-            onPressed: _showSettings,
-            tooltip: AppStrings.settings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          switchInCurve: Curves.easeOutCubic,
-          child: KeyedSubtree(
-            key: ValueKey(_selectedTab),
-            child: switch (_selectedTab) {
-              0 => _buildHomePage(correct, verified.length),
-              1 => _buildScanPage(),
-              _ => _buildHistoryPage(correct, verified.length),
+        if (_showBrandSplash)
+          HydroBrandSplash(
+            onFinished: () {
+              if (mounted) setState(() => _showBrandSplash = false);
             },
           ),
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTab,
-        onDestinationSelected: (index) => setState(() => _selectedTab = index),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: AppStrings.home,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.center_focus_weak_outlined),
-            selectedIcon: const Icon(Icons.center_focus_strong_rounded),
-            label: AppStrings.scan,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.history_rounded),
-            selectedIcon: const Icon(Icons.history_toggle_off_rounded),
-            label: AppStrings.history,
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -719,11 +858,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.water_drop_rounded,
-                      size: 18,
-                      color: HydroColors.oceanTeal,
-                    ),
+                    const HydroScanMark(size: 22, semanticsLabel: null),
                     const SizedBox(width: 6),
                     Text(
                       AppStrings.homeEyebrow,
@@ -1022,6 +1157,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               )
             else
               DropdownButtonFormField<ModelOption>(
+                isExpanded: true,
                 initialValue: _selectedModel,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
@@ -1035,7 +1171,11 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     .map(
                       (model) => DropdownMenuItem(
                         value: model,
-                        child: Text(model.name),
+                        child: Text(
+                          model.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(),

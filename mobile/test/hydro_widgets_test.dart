@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app_strings.dart';
 import 'package:mobile/hydro_motion.dart';
+import 'package:mobile/hydro_logo.dart';
 import 'package:mobile/hydro_theme.dart';
 
 void main() {
@@ -74,6 +75,67 @@ void main() {
     expect(find.text('0 of 0'), findsOneWidget);
     expect(find.text('4 of 4'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('scanner mark renders the HydroZero identity without text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HydroTheme.light(),
+        home: const Scaffold(body: HydroScanMark(size: 112)),
+      ),
+    );
+
+    expect(find.bySemanticsLabel('HydroZero scanner logo'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(HydroScanMark),
+        matching: find.byType(CustomPaint),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('brand splash reveals the wordmark and finishes', (tester) async {
+    var finished = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HydroTheme.light(),
+        home: HydroBrandSplash(onFinished: () => finished = true),
+      ),
+    );
+
+    expect(find.text('HydroZero'), findsOneWidget);
+    expect(find.text(AppStrings.slogan), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byType(HydroScanMark), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump();
+    expect(finished, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('brand splash completes promptly with reduced motion', (
+    tester,
+  ) async {
+    var finished = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HydroTheme.light(),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: HydroBrandSplash(onFinished: () => finished = true),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(finished, isTrue);
+    expect(find.text('HydroZero'), findsOneWidget);
+    expect(find.text(AppStrings.slogan), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

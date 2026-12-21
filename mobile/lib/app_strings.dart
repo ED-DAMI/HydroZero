@@ -32,6 +32,10 @@ class AppStrings {
     'chooseImage': 'Choisir une image',
     'replaceImage': 'Remplacer l’image',
     'cropTitle': 'Recadrez uniquement les chiffres du compteur',
+    'cropInstructions':
+        'Faites glisser sur l’image pour sélectionner la rangée des chiffres.',
+    'resetCrop': 'Réinitialiser le cadre',
+    'applyCrop': 'Utiliser ce recadrage',
     'cropImage': 'Recadrage envoyé au modèle',
     'adjustCrop': 'Ajuster le recadrage',
     'model': 'Modèle de reconnaissance',
@@ -86,12 +90,20 @@ class AppStrings {
     'serverUnreachable':
         'Serveur injoignable. Vérifiez l’adresse et le réseau.',
     'timeout': 'Le délai de réponse du serveur est dépassé.',
-    'imageRejected': 'L’image a été refusée par le serveur.',
+    'emptyImage': 'Le fichier image envoyé est vide.',
+    'imageTooLarge':
+        'L’image dépasse la taille maximale acceptée par le serveur.',
+    'unsupportedImage':
+        'Le serveur ne reconnaît pas le format de l’image. Choisissez une autre image.',
+    'invalidUpload':
+        'La requête d’image est incomplète. Réessayez avec une autre image.',
     'invalidResponse': 'La réponse du serveur est invalide.',
     'serverError': 'Le serveur a rencontré une erreur.',
     'invalidApiAddress': 'Adresse de l’API invalide.',
     'invalidImage': 'Impossible de lire ou de compresser cette image.',
     'imageInputError': 'Impossible d’ouvrir la caméra ou la galerie.',
+    'imagePermissionDenied':
+        'Autorisez l’accès à la caméra ou choisissez une image dans la galerie.',
     'preparingImage': 'Préparation de l’image…',
     'historySaveError': 'Impossible d’enregistrer l’historique localement.',
     'historyLoadError': 'Impossible de charger l’historique local.',
@@ -141,6 +153,10 @@ class AppStrings {
     'chooseImage': 'Choose an image',
     'replaceImage': 'Replace image',
     'cropTitle': 'Crop to the meter digits',
+    'cropInstructions':
+        'Drag across the image to select the row of meter digits.',
+    'resetCrop': 'Reset frame',
+    'applyCrop': 'Use this crop',
     'cropImage': 'Crop sent to the model',
     'adjustCrop': 'Adjust crop',
     'model': 'Recognition model',
@@ -193,12 +209,19 @@ class AppStrings {
     'sending': 'Recognition in progress…',
     'serverUnreachable': 'Server unreachable. Check the address and network.',
     'timeout': 'The server response timed out.',
-    'imageRejected': 'The server rejected the image.',
+    'emptyImage': 'The uploaded image file is empty.',
+    'imageTooLarge': 'The image exceeds the size accepted by the server.',
+    'unsupportedImage':
+        'The server cannot read this image format. Choose another image.',
+    'invalidUpload':
+        'The image request is incomplete. Please try another image.',
     'invalidResponse': 'The server response is invalid.',
     'serverError': 'The server encountered an error.',
     'invalidApiAddress': 'Invalid API address.',
     'invalidImage': 'Could not read or compress this image.',
     'imageInputError': 'Could not open the camera or gallery.',
+    'imagePermissionDenied':
+        'Camera access was denied. Allow it in Settings or choose an image from the gallery.',
     'preparingImage': 'Preparing image…',
     'historySaveError': 'Could not save local history.',
     'historyLoadError': 'Could not load local history.',
@@ -248,6 +271,9 @@ class AppStrings {
   static String get chooseImage => _text('chooseImage');
   static String get replaceImage => _text('replaceImage');
   static String get cropTitle => _text('cropTitle');
+  static String get cropInstructions => _text('cropInstructions');
+  static String get resetCrop => _text('resetCrop');
+  static String get applyCrop => _text('applyCrop');
   static String get cropImage => _text('cropImage');
   static String get adjustCrop => _text('adjustCrop');
   static String get model => _text('model');
@@ -300,12 +326,16 @@ class AppStrings {
   static String get sending => _text('sending');
   static String get serverUnreachable => _text('serverUnreachable');
   static String get timeout => _text('timeout');
-  static String get imageRejected => _text('imageRejected');
+  static String get emptyImage => _text('emptyImage');
+  static String get imageTooLarge => _text('imageTooLarge');
+  static String get unsupportedImage => _text('unsupportedImage');
+  static String get invalidUpload => _text('invalidUpload');
   static String get invalidResponse => _text('invalidResponse');
   static String get serverError => _text('serverError');
   static String get invalidApiAddress => _text('invalidApiAddress');
   static String get invalidImage => _text('invalidImage');
   static String get imageInputError => _text('imageInputError');
+  static String get imagePermissionDenied => _text('imagePermissionDenied');
   static String get preparingImage => _text('preparingImage');
   static String get historySaveError => _text('historySaveError');
   static String get historyLoadError => _text('historyLoadError');

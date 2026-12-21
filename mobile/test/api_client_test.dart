@@ -92,6 +92,9 @@ void main() {
         final body = String.fromCharCodes(request.bodyBytes);
         expect(body, contains('name="model"'));
         expect(body, contains('reader-a'));
+        expect(body, contains('filename="meter.jpg"'));
+        expect(body, contains('name="file"'));
+        expect(body.toLowerCase(), contains('content-type: image/jpeg'));
         expect(
           request.headers['content-type'],
           startsWith('multipart/form-data'),
@@ -191,6 +194,41 @@ void main() {
       client.close();
     },
   );
+
+  test('retains FastAPI image rejection diagnostics', () async {
+    final client = ApiClient(
+      'http://localhost:8000',
+      client: MockClient(
+        (_) async => http.Response(
+          '{"detail":"Format d\'image non pris en charge."}',
+          415,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+
+    await expectLater(
+      client.predict(
+        imageBytes: Uint8List.fromList([0xff, 0xd8, 0xff]),
+        model: const ModelOption(id: 'crnn_ctc_56', name: 'CRNN CTC 56'),
+      ),
+      throwsA(
+        isA<ApiException>()
+            .having((error) => error.statusCode, 'statusCode', 415)
+            .having(
+              (error) => error.serverDetail,
+              'serverDetail',
+              "Format d'image non pris en charge.",
+            )
+            .having(
+              (error) => error.message,
+              'message',
+              AppStrings.unsupportedImage,
+            ),
+      ),
+    );
+    client.close();
+  });
 
   test(
     'maps server errors and connection failures without fake responses',

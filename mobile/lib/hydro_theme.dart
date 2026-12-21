@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class HydroColors {
   static const deepNavy = Color(0xFF0A2E3A);
@@ -6,6 +6,7 @@ abstract final class HydroColors {
   static const aquaBlue = Color(0xFF75BFD3);
   static const softAqua = Color(0xFFE2F1F6);
   static const coral = Color(0xFFE87862);
+  static const mintTeal = Color(0xFF72D5B5);
   static const white = Color(0xFFFFFFFF);
   static const inkMuted = Color(0xFF587681);
 }
