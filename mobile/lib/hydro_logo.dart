@@ -24,19 +24,27 @@ class HydroScanMark extends StatelessWidget {
       image: true,
       label: semanticsLabel,
       child: ExcludeSemantics(
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: _HydroScanPainter(scanPosition: scanPosition),
+        child: RepaintBoundary(
+          child: SizedBox.square(
+            dimension: size,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const CustomPaint(painter: _HydroStaticPainter()),
+                CustomPaint(
+                  painter: _HydroScanLinePainter(scanPosition: scanPosition),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _HydroScanPainter extends CustomPainter {
-  const _HydroScanPainter({required this.scanPosition});
-
-  final double scanPosition;
+class _HydroStaticPainter extends CustomPainter {
+  const _HydroStaticPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -130,20 +138,58 @@ class _HydroScanPainter extends CustomPainter {
       )
       ..close();
     canvas.drawPath(drop, Paint()..color = HydroColors.mintTeal);
-
-    final y = top + unit * scanPosition.clamp(0.31, 0.69);
-    canvas.drawLine(
-      Offset(left + unit * 0.32, y),
-      Offset(left + unit * 0.68, y),
-      Paint()
-        ..color = HydroColors.coral
-        ..strokeWidth = unit * 0.025
-        ..strokeCap = StrokeCap.round,
-    );
   }
 
   @override
-  bool shouldRepaint(_HydroScanPainter oldDelegate) =>
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HydroScanLinePainter extends CustomPainter {
+  const _HydroScanLinePainter({required this.scanPosition});
+
+  final double scanPosition;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = math.min(size.width, size.height);
+    final left = (size.width - unit) / 2;
+    final top = (size.height - unit) / 2;
+    final frame = Rect.fromLTWH(
+      left + unit * 0.23,
+      top + unit * 0.23,
+      unit * 0.54,
+      unit * 0.54,
+    );
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(frame, Radius.circular(unit * 0.045)),
+    );
+
+    final y = top + unit * scanPosition.clamp(0.31, 0.69);
+    final start = left + unit * 0.32;
+    final end = left + unit * 0.68;
+    canvas.drawLine(
+      Offset(start, y),
+      Offset(end, y),
+      Paint()
+        ..color = HydroColors.coral.withValues(alpha: 0.22)
+        ..strokeWidth = unit * 0.09
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+    );
+    canvas.drawLine(
+      Offset(start, y),
+      Offset(end, y),
+      Paint()
+        ..color = HydroColors.coral
+        ..strokeWidth = unit * 0.035
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HydroScanLinePainter oldDelegate) =>
       oldDelegate.scanPosition != scanPosition;
 }
 
@@ -238,13 +284,6 @@ class _HydroBrandSplashState extends State<HydroBrandSplash>
                 animation: _controller,
                 builder: (context, _) {
                   final value = _controller.value;
-                  final scanT = _reducedMotion
-                      ? 0.5
-                      : Curves.easeInOut.transform((value / 0.53).clamp(0, 1));
-                  final scanPosition = _reducedMotion
-                      ? 0.5
-                      : 0.32 +
-                            0.36 * (0.5 - 0.5 * math.cos(scanT * math.pi * 2));
                   final brand = _reducedMotion
                       ? 1.0
                       : _interval(value, 0.43, 0.68);
@@ -254,8 +293,7 @@ class _HydroBrandSplashState extends State<HydroBrandSplash>
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      HydroScanMark(size: 112, scanPosition: scanPosition),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
                       Opacity(
                         opacity: brand,
                         child: Transform.translate(

@@ -18,11 +18,13 @@ class AppStrings {
     'settings': 'Réglages',
     'homeEyebrow': 'INTELLIGENCE DES COMPTEURS D’EAU',
     'homeTitle': 'Every drop. Every digit.',
+    'latestReading': 'Dernière lecture',
+    'noLatestReading': 'Vos lectures apparaîtront ici après un scan.',
     'homeDescription':
         'HydroZero transforme les images de compteurs d’eau en lectures numériques avec plusieurs modèles de reconnaissance. Capturez, comparez, comprenez et vérifiez chaque résultat.',
     'startScan': 'Commencer un scan',
     'localReadings': 'Lectures sur cet appareil',
-    'availableModels': 'Modèles disponibles via l’API',
+    'availableModels': 'Modèles API',
     'verifiedAccuracy': 'Lectures confirmées et reconnues correctement',
     'noVerifiedHistory': 'Confirmez une lecture pour afficher cette mesure.',
     'captureEyebrow': '01 / CAPTURE',
@@ -75,6 +77,7 @@ class AppStrings {
     'clearHistoryConfirmation':
         'Toutes les lectures locales seront supprimées.',
     'cancel': 'Annuler',
+    'close': 'Fermer',
     'clear': 'Vider',
     'apiAddress': 'Adresse de l’API',
     'apiAddressHint': 'http://192.168.1.10:8000',
@@ -139,11 +142,13 @@ class AppStrings {
     'settings': 'Settings',
     'homeEyebrow': 'WATER METER INTELLIGENCE',
     'homeTitle': 'Every drop. Every digit.',
+    'latestReading': 'Latest reading',
+    'noLatestReading': 'Your readings will appear here after a scan.',
     'homeDescription':
         'HydroZero turns water meter images into digital readings using multiple recognition models. Capture, compare, understand and verify each result.',
     'startScan': 'Start a scan',
     'localReadings': 'Readings on this device',
-    'availableModels': 'Models available from the API',
+    'availableModels': 'API models',
     'verifiedAccuracy': 'Confirmed readings recognized correctly',
     'noVerifiedHistory': 'Confirm a reading to show this measure.',
     'captureEyebrow': '01 / CAPTURE',
@@ -195,6 +200,7 @@ class AppStrings {
     'clearHistoryTitle': 'Clear history?',
     'clearHistoryConfirmation': 'All local readings will be removed.',
     'cancel': 'Cancel',
+    'close': 'Close',
     'clear': 'Clear',
     'apiAddress': 'API address',
     'apiAddressHint': 'http://192.168.1.10:8000',
@@ -259,6 +265,8 @@ class AppStrings {
   static String get settings => _text('settings');
   static String get homeEyebrow => _text('homeEyebrow');
   static String get homeTitle => _text('homeTitle');
+  static String get latestReading => _text('latestReading');
+  static String get noLatestReading => _text('noLatestReading');
   static String get homeDescription => _text('homeDescription');
   static String get startScan => _text('startScan');
   static String get localReadings => _text('localReadings');
@@ -312,6 +320,7 @@ class AppStrings {
   static String get clearHistoryConfirmation =>
       _text('clearHistoryConfirmation');
   static String get cancel => _text('cancel');
+  static String get close => _text('close');
   static String get clear => _text('clear');
   static String get apiAddress => _text('apiAddress');
   static String get apiAddressHint => _text('apiAddressHint');

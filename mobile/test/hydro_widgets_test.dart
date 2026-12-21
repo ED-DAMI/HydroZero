@@ -4,6 +4,8 @@ import 'package:mobile/app_strings.dart';
 import 'package:mobile/hydro_motion.dart';
 import 'package:mobile/hydro_logo.dart';
 import 'package:mobile/hydro_theme.dart';
+import 'package:mobile/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   tearDown(() => AppStrings.setLanguage('fr'));
@@ -94,9 +96,110 @@ void main() {
         of: find.byType(HydroScanMark),
         matching: find.byType(CustomPaint),
       ),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('header scan line moves while the static logo stays isolated', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HydroTheme.light(),
+        home: const Scaffold(body: HydroScanningMark(size: 40)),
+      ),
+    );
+
+    final logo = find.byType(HydroScanMark);
+    final paints = find.descendant(
+      of: logo,
+      matching: find.byType(CustomPaint),
+    );
+    expect(paints, findsNWidgets(2));
+    final initialStatic = tester.widgetList<CustomPaint>(paints).first.painter!;
+    final initialLine = tester.widgetList<CustomPaint>(paints).last.painter!;
+
+    await tester.pump(const Duration(seconds: 2));
+    final updated = tester.widgetList<CustomPaint>(paints).toList();
+    expect(initialStatic.shouldRepaint(updated.first.painter!), isFalse);
+    expect(initialLine.shouldRepaint(updated.last.painter!), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'header scan line and slogan wave stay still with reduced motion',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: HydroTheme.light(),
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: const Scaffold(
+              body: Column(
+                children: [HydroScanningMark(size: 40), HydroFlowSineWave()],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final logoPaints = find.descendant(
+        of: find.byType(HydroScanMark),
+        matching: find.byType(CustomPaint),
+      );
+      final linePainter = tester
+          .widgetList<CustomPaint>(logoPaints)
+          .last
+          .painter!;
+      final wavePainter = tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byType(HydroFlowSineWave),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .single
+          .painter!;
+
+      await tester.pump(const Duration(seconds: 2));
+      final updatedLogo = tester
+          .widgetList<CustomPaint>(logoPaints)
+          .last
+          .painter!;
+      final updatedWave = tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byType(HydroFlowSineWave),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .single
+          .painter!;
+      expect(linePainter.shouldRepaint(updatedLogo), isFalse);
+      expect(wavePainter.shouldRepaint(updatedWave), isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Home slogan keeps both lines and coral wave compact', (
+    tester,
+  ) async {
+    AppStrings.setLanguage('en');
+    SharedPreferences.setMockInitialValues({
+      'api_address': 'not-a-valid-api-address',
+      'language_code': 'en',
+    });
+    await tester.pumpWidget(const MeterReviewApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(find.text('Every drop.'), findsOneWidget);
+    expect(find.text('Every digit.'), findsOneWidget);
+    expect(find.byType(HydroFlowSineWave), findsOneWidget);
+    expect(find.byType(HydroScanningMark), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('brand splash reveals the wordmark and finishes', (tester) async {
@@ -111,7 +214,7 @@ void main() {
     expect(find.text('HydroZero'), findsOneWidget);
     expect(find.text(AppStrings.slogan), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 900));
-    expect(find.byType(HydroScanMark), findsOneWidget);
+    expect(find.byType(HydroScanMark), findsNothing);
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump();
     expect(finished, isTrue);
