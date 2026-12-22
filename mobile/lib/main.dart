@@ -824,7 +824,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                HydroScanningMark(size: compactHeader ? 34 : 40),
+                HydroWaterDropMark(size: compactHeader ? 28 : 32),
                 SizedBox(width: compactHeader ? 5 : 7),
                 Text(
                   AppStrings.appTitle,

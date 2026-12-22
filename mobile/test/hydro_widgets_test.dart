@@ -109,107 +109,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('scanner mark renders the HydroZero identity without text', (
+  testWidgets('internal brand mark is a static transparent blue droplet', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: HydroTheme.light(),
-        home: const Scaffold(body: HydroScanMark(size: 112)),
+        home: const Scaffold(body: HydroWaterDropMark(size: 30)),
       ),
     );
 
-    expect(find.bySemanticsLabel('HydroZero scanner logo'), findsOneWidget);
+    expect(find.bySemanticsLabel('HydroZero water drop'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(HydroScanMark),
+        of: find.byType(HydroWaterDropMark),
         matching: find.byType(CustomPaint),
       ),
-      findsNWidgets(2),
+      findsOneWidget,
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('header scan line moves while the static logo stays isolated', (
-    tester,
-  ) async {
+  testWidgets('internal droplet mark has no motion controller', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: HydroTheme.light(),
-        home: const Scaffold(body: HydroScanningMark(size: 40)),
+        home: const Scaffold(body: HydroWaterDropMark(size: 30)),
       ),
     );
-
-    final logo = find.byType(HydroScanMark);
-    final paints = find.descendant(
-      of: logo,
-      matching: find.byType(CustomPaint),
-    );
-    expect(paints, findsNWidgets(2));
-    final initialStatic = tester.widgetList<CustomPaint>(paints).first.painter!;
-    final initialLine = tester.widgetList<CustomPaint>(paints).last.painter!;
-
+    final mark = find.byType(HydroWaterDropMark);
+    final painter = tester
+        .widget<CustomPaint>(
+          find.descendant(of: mark, matching: find.byType(CustomPaint)),
+        )
+        .painter!;
     await tester.pump(const Duration(seconds: 2));
-    final updated = tester.widgetList<CustomPaint>(paints).toList();
-    expect(initialStatic.shouldRepaint(updated.first.painter!), isFalse);
-    expect(initialLine.shouldRepaint(updated.last.painter!), isTrue);
+    final updated = tester
+        .widget<CustomPaint>(
+          find.descendant(of: mark, matching: find.byType(CustomPaint)),
+        )
+        .painter!;
+    expect(painter.shouldRepaint(updated), isFalse);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets(
-    'header scan line and slogan wave stay still with reduced motion',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: HydroTheme.light(),
-          home: MediaQuery(
-            data: const MediaQueryData(disableAnimations: true),
-            child: const Scaffold(
-              body: Column(
-                children: [HydroScanningMark(size: 40), HydroFlowSineWave()],
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final logoPaints = find.descendant(
-        of: find.byType(HydroScanMark),
-        matching: find.byType(CustomPaint),
-      );
-      final linePainter = tester
-          .widgetList<CustomPaint>(logoPaints)
-          .last
-          .painter!;
-      final wavePainter = tester
-          .widgetList<CustomPaint>(
-            find.descendant(
-              of: find.byType(HydroFlowSineWave),
-              matching: find.byType(CustomPaint),
-            ),
-          )
-          .single
-          .painter!;
-
-      await tester.pump(const Duration(seconds: 2));
-      final updatedLogo = tester
-          .widgetList<CustomPaint>(logoPaints)
-          .last
-          .painter!;
-      final updatedWave = tester
-          .widgetList<CustomPaint>(
-            find.descendant(
-              of: find.byType(HydroFlowSineWave),
-              matching: find.byType(CustomPaint),
-            ),
-          )
-          .single
-          .painter!;
-      expect(linePainter.shouldRepaint(updatedLogo), isFalse);
-      expect(wavePainter.shouldRepaint(updatedWave), isFalse);
-      expect(tester.takeException(), isNull);
-    },
-  );
 
   testWidgets('Home slogan keeps both lines and coral wave compact', (
     tester,
@@ -226,7 +168,8 @@ void main() {
     expect(find.text('Every drop.'), findsOneWidget);
     expect(find.text('Every digit.'), findsOneWidget);
     expect(find.byType(HydroFlowSineWave), findsOneWidget);
-    expect(find.byType(HydroScanningMark), findsOneWidget);
+    expect(find.byType(HydroWaterDropMark), findsOneWidget);
+    expect(find.byType(HydroScanningMark), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -243,7 +186,7 @@ void main() {
     expect(find.text('HydroZero'), findsOneWidget);
     expect(find.text(AppStrings.slogan), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 900));
-    expect(find.byType(HydroScanMark), findsNothing);
+    expect(find.byType(HydroWaterDropMark), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump();
     expect(finished, isTrue);

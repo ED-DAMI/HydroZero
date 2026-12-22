@@ -5,6 +5,117 @@ import 'package:material_ui/material_ui.dart';
 import 'app_strings.dart';
 import 'hydro_theme.dart';
 
+/// Minimal internal HydroZero mark: a blue outlined droplet on transparency.
+class HydroWaterDropMark extends StatelessWidget {
+  const HydroWaterDropMark({
+    this.size = 30,
+    this.semanticsLabel = 'HydroZero water drop',
+    super.key,
+  });
+
+  final double size;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: SizedBox.square(
+            dimension: size,
+            child: const CustomPaint(painter: _HydroWaterDropPainter()),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HydroWaterDropPainter extends CustomPainter {
+  const _HydroWaterDropPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = math.min(size.width, size.height);
+    final centerX = size.width / 2;
+    final drop = Path()
+      ..moveTo(centerX, size.height * .08)
+      ..cubicTo(
+        centerX - unit * .15,
+        size.height * .31,
+        centerX - unit * .39,
+        size.height * .48,
+        centerX - unit * .39,
+        size.height * .65,
+      )
+      ..cubicTo(
+        centerX - unit * .39,
+        size.height * .82,
+        centerX - unit * .22,
+        size.height * .92,
+        centerX,
+        size.height * .92,
+      )
+      ..cubicTo(
+        centerX + unit * .22,
+        size.height * .92,
+        centerX + unit * .39,
+        size.height * .82,
+        centerX + unit * .39,
+        size.height * .65,
+      )
+      ..cubicTo(
+        centerX + unit * .39,
+        size.height * .48,
+        centerX + unit * .15,
+        size.height * .31,
+        centerX,
+        size.height * .08,
+      );
+    canvas.drawPath(
+      drop,
+      Paint()
+        ..color = HydroColors.primaryBlue
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = unit * .075
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    final wave = Path()
+      ..moveTo(size.width * .12, size.height * .88)
+      ..cubicTo(
+        size.width * .25,
+        size.height * .78,
+        size.width * .35,
+        size.height * .78,
+        size.width * .5,
+        size.height * .88,
+      )
+      ..cubicTo(
+        size.width * .65,
+        size.height * .98,
+        size.width * .75,
+        size.height * .98,
+        size.width * .88,
+        size.height * .88,
+      );
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..color = HydroColors.cyanHighlight
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = unit * .055
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 /// HydroZero's scanner-and-droplet mark. The mark contains no text.
 class HydroScanMark extends StatelessWidget {
   const HydroScanMark({
@@ -298,10 +409,22 @@ class _HydroBrandSplashState extends State<HydroBrandSplash>
                         opacity: brand,
                         child: Transform.translate(
                           offset: Offset(0, 9 * (1 - brand)),
-                          child: Text(
-                            AppStrings.appTitle,
-                            style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(fontSize: 32, letterSpacing: -0.8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const HydroWaterDropMark(size: 34),
+                              const SizedBox(width: 9),
+                              Text(
+                                AppStrings.appTitle,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(
+                                      fontSize: 32,
+                                      letterSpacing: -0.8,
+                                    ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
