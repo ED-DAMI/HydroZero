@@ -48,6 +48,10 @@ def build_reader(config: dict[str, Any], *, checkpoint_loaded: bool = False) -> 
             num_classes=model_config.get("n_classes", 11),
             image_size=image_size,
         )
+    if name == "wheel_cnn":
+        from src.models.wheel_cnn import WheelCNNReader
+
+        return WheelCNNReader(width=model_config.get("width", 16))
     if name == "vit_multihead":
         from src.models.vit_multihead import ViTMultiHeadReader
 

@@ -1,0 +1,8 @@
+# Inference adapter for Asmae's trained shared-per-wheel CNN.
+# Training provenance and experiment results remain in experiments/wheel_cnn.json.
+model:
+  name: wheel_cnn
+  display_name: Wheel CNN
+  width: 16
+data:
+  image_size: [60, 200] # H × W; WheelCNNReader crops five 60 × 40 cases internally.
