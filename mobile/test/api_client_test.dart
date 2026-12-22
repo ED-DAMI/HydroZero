@@ -38,7 +38,8 @@ void main() {
             '{"models":['
             '{"id":"vit/walid-v2","name":"Walid Reader",'
             '"architecture":"ViT multi-head",'
-            '"capabilities":["five_digit_reading","grad_cam"]},'
+            '"capabilities":["five_digit_reading","grad_cam"],'
+            '"output_lengths":[5,6]},'
             '{"id":"wheel-as-mae","name":"Wheel CNN"}]}',
             200,
           );
@@ -51,6 +52,7 @@ void main() {
       expect(models.first.id, 'vit/walid-v2');
       expect(models.first.architecture, 'ViT multi-head');
       expect(models.first.capabilities, ['five_digit_reading', 'grad_cam']);
+      expect(models.first.outputLengths, [5, 6]);
       expect(models.last.capabilities, isEmpty);
       client.close();
 
@@ -118,6 +120,42 @@ void main() {
     expect(result.model, model);
     client.close();
   });
+
+  test(
+    'preserves a valid six-digit ViT output and full model metadata',
+    () async {
+      const model = ModelOption(
+        id: 'vit_multihead_5_6_s42',
+        name: 'ViT Multi-head (5/6 digits)',
+        outputLengths: [5, 6],
+        capabilities: ['five_digit', 'six_digit', 'raw_six_position_scores'],
+      );
+      final client = ApiClient(
+        'http://localhost:8000',
+        client: MockClient(
+          (_) async => http.Response(
+            '{"text":"123456","confidence":0.7,"duration_ms":50,'
+            '"digit_confidences":[0.8,0.7,0.6,0.8,0.7,0.6],'
+            '"score_semantics":"uncalibrated model score",'
+            '"model_output":{"raw_characters":"123456",'
+            '"class_indices":[1,2,3,4,5,6]}}',
+            200,
+          ),
+        ),
+      );
+
+      final result = await client.predict(
+        imageBytes: Uint8List.fromList([1, 2, 3]),
+        model: model,
+      );
+
+      expect(result.text, '123456');
+      expect(result.positionScores, [0.8, 0.7, 0.6, 0.8, 0.7, 0.6]);
+      expect(result.modelOutput?['raw_characters'], '123456');
+      expect(result.scoreSemantics, 'uncalibrated model score');
+      client.close();
+    },
+  );
 
   test(
     'preserves unknown backend model ids and accepts missing optional scores',

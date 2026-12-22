@@ -105,17 +105,36 @@ class ApiClient {
     final rawDuration = decoded is Map<String, dynamic>
         ? decoded['duration_ms']
         : null;
+    final rawPositionScores = decoded is Map<String, dynamic>
+        ? decoded['digit_confidences']
+        : null;
+    final rawScoreSemantics = decoded is Map<String, dynamic>
+        ? decoded['score_semantics']
+        : null;
+    final rawModelOutput = decoded is Map<String, dynamic>
+        ? decoded['model_output']
+        : null;
+    final rawText = decoded is Map<String, dynamic> ? decoded['text'] : null;
     if (decoded is! Map<String, dynamic> ||
-        decoded['text'] is! String ||
+        rawText is! String ||
+        !RegExp(r'^\d{5,6}$').hasMatch(rawText) ||
+        !model.outputLengths.contains(rawText.length) ||
         (rawConfidence != null && rawConfidence is! num) ||
         (rawDuration != null && rawDuration is! num) ||
+        (rawPositionScores != null && rawPositionScores is! List) ||
+        (rawScoreSemantics != null && rawScoreSemantics is! String) ||
+        (rawModelOutput != null && rawModelOutput is! Map<String, dynamic>) ||
         (rawConfidence is num && (rawConfidence < 0 || rawConfidence > 100)) ||
         (rawDuration is num && rawDuration < 0)) {
       throw const FormatException('Invalid prediction response');
     }
+    final positionScores = (rawPositionScores as List<dynamic>?) ?? const [];
+    if (positionScores.any((score) => score is! num)) {
+      throw const FormatException('Invalid prediction response');
+    }
     final confidence = (rawConfidence as num?)?.toDouble();
     return PredictionResult(
-      text: decoded['text'] as String,
+      text: rawText,
       confidence: confidence == null
           ? null
           : confidence > 1
@@ -123,6 +142,12 @@ class ApiClient {
           : confidence,
       durationMs: (rawDuration as num?)?.round(),
       model: model,
+      positionScores: positionScores
+          .cast<num>()
+          .map((score) => score.toDouble())
+          .toList(growable: false),
+      scoreSemantics: rawScoreSemantics as String?,
+      modelOutput: rawModelOutput as Map<String, dynamic>?,
     );
   }
 

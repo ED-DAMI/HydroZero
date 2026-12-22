@@ -21,7 +21,12 @@ void main() {
 
         final appBar = find.byType(AppBar);
         expect(appBar, findsOneWidget);
-        expect(find.byType(NavigationBar), findsOneWidget);
+        for (final label
+            in language == 'fr'
+                ? const ['Accueil', 'Scanner', 'Historique', 'Arène']
+                : const ['Home', 'Scan', 'History', 'Arena']) {
+          expect(find.text(label), findsWidgets);
+        }
 
         final appBarContext = tester.element(appBar);
         expect(Localizations.localeOf(appBarContext).languageCode, language);
@@ -42,4 +47,40 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Crystal Water navigation opens all four screens on a narrow phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      AppStrings.setLanguage('en');
+      SharedPreferences.setMockInitialValues({
+        'api_address': 'not-a-valid-api-address',
+        'language_code': 'en',
+      });
+
+      await tester.pumpWidget(const MeterReviewApp());
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('home-page')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      for (final step in const [
+        ('Scan', 'scan-page'),
+        ('History', 'history-page'),
+        ('Arena', 'arena-page'),
+        ('Home', 'home-page'),
+      ]) {
+        await tester.tap(find.text(step.$1).last);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(ValueKey(step.$2)), findsOneWidget);
+        final exception = tester.takeException();
+        expect(exception, isNull, reason: step.$1);
+      }
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

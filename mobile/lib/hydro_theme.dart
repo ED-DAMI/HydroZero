@@ -1,24 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class HydroColors {
-  static const deepNavy = Color(0xFF0A2E3A);
-  static const oceanTeal = Color(0xFF0D7C8F);
-  static const aquaBlue = Color(0xFF75BFD3);
-  static const softAqua = Color(0xFFE2F1F6);
+  static const pearlWhite = Color(0xFFF7FCFF);
+  static const iceBlue = Color(0xFFEAF7FC);
+  static const crystalAqua = Color(0xFFD5EFFA);
+  static const lagoonBlue = Color(0xFFB5E4F5);
+  static const primaryBlue = Color(0xFF0088D4);
+  static const cyanHighlight = Color(0xFF00BCE8);
+  static const deepNavy = Color(0xFF09243D);
+  static const oceanTeal = Color(0xFF0D9EAF);
+  static const aquaBlue = Color(0xFF00BCE8);
+  static const softAqua = Color(0xFFEAF7FC);
   static const coral = Color(0xFFE87862);
-  static const mintTeal = Color(0xFF72D5B5);
-  static const white = Color(0xFFFFFFFF);
-  static const inkMuted = Color(0xFF587681);
+  static const mintTeal = Color(0xFF75C9B9);
+  static const white = Color(0xFFF7FCFF);
+  static const inkMuted = Color(0xFF536579);
 }
 
 abstract final class HydroTheme {
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: HydroColors.oceanTeal,
+      seedColor: HydroColors.primaryBlue,
       brightness: Brightness.light,
-      primary: HydroColors.oceanTeal,
+      primary: HydroColors.primaryBlue,
       onPrimary: HydroColors.white,
-      secondary: HydroColors.aquaBlue,
+      secondary: HydroColors.lagoonBlue,
       onSecondary: HydroColors.deepNavy,
       surface: HydroColors.white,
       error: HydroColors.coral,
@@ -26,18 +32,18 @@ abstract final class HydroTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: HydroColors.softAqua,
+      scaffoldBackgroundColor: HydroColors.iceBlue,
       appBarTheme: const AppBarTheme(
-        backgroundColor: HydroColors.softAqua,
+        backgroundColor: HydroColors.pearlWhite,
         foregroundColor: HydroColors.deepNavy,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
       cardTheme: CardThemeData(
-        color: HydroColors.white,
-        elevation: 1,
-        shadowColor: HydroColors.deepNavy.withValues(alpha: 0.07),
+        color: HydroColors.white.withValues(alpha: .88),
+        elevation: 2,
+        shadowColor: HydroColors.primaryBlue.withValues(alpha: 0.07),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         margin: EdgeInsets.zero,
       ),
@@ -64,7 +70,7 @@ abstract final class HydroTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 52),
-          backgroundColor: HydroColors.oceanTeal,
+          backgroundColor: HydroColors.primaryBlue,
           foregroundColor: HydroColors.white,
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           shape: RoundedRectangleBorder(
@@ -84,8 +90,8 @@ abstract final class HydroTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: HydroColors.white,
-        indicatorColor: HydroColors.softAqua,
+        backgroundColor: HydroColors.white.withValues(alpha: .9),
+        indicatorColor: HydroColors.crystalAqua,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(

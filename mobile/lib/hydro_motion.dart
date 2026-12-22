@@ -5,6 +5,174 @@ import 'package:material_ui/material_ui.dart';
 import 'hydro_theme.dart';
 import 'hydro_logo.dart';
 
+class HydroRippleScanButton extends StatefulWidget {
+  const HydroRippleScanButton({
+    required this.label,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<HydroRippleScanButton> createState() => _HydroRippleScanButtonState();
+}
+
+class _HydroRippleScanButtonState extends State<HydroRippleScanButton>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 4),
+  )..repeat();
+  bool _reducedMotion = false;
+  bool _active = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _active =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reducedMotion = MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _active = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    if (_reducedMotion || !_active || !TickerMode.valuesOf(context).enabled) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: SizedBox(
+        width: 124,
+        height: 124,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => CustomPaint(
+                  size: const Size.square(124),
+                  painter: _ScanRipplePainter(
+                    phase: _reducedMotion ? 0 : _controller.value,
+                  ),
+                ),
+              ),
+            ),
+            Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: widget.onTap,
+                child: Ink(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        HydroColors.cyanHighlight,
+                        HydroColors.primaryBlue,
+                      ],
+                    ),
+                    border: Border.all(color: HydroColors.white, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: HydroColors.primaryBlue.withValues(alpha: .2),
+                        blurRadius: 16,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.camera_alt_outlined,
+                        color: HydroColors.white,
+                        size: 25,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: HydroColors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanRipplePainter extends CustomPainter {
+  const _ScanRipplePainter({required this.phase});
+
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    for (var index = 0; index < 3; index++) {
+      final progress = (phase + index / 3) % 1;
+      final radius = 37 + progress * 23;
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = HydroColors.cyanHighlight.withValues(
+          alpha: .22 * (1 - progress),
+        );
+      canvas.drawCircle(center, radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScanRipplePainter oldDelegate) =>
+      oldDelegate.phase != phase;
+}
+
 class HydroWaveHero extends StatefulWidget {
   const HydroWaveHero({required this.child, this.height = 210, super.key});
 
@@ -78,7 +246,11 @@ class _HydroWaveHeroState extends State<HydroWaveHero>
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [HydroColors.deepNavy, HydroColors.oceanTeal],
+                  colors: [
+                    HydroColors.pearlWhite,
+                    HydroColors.iceBlue,
+                    HydroColors.crystalAqua,
+                  ],
                 ),
               ),
             ),
@@ -116,25 +288,132 @@ class _WavePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final layers = <(Color, double, double, double)>[
-      (HydroColors.mintTeal.withValues(alpha: 0.24), 0.76, 10, -0.4),
-      (HydroColors.aquaBlue.withValues(alpha: 0.52), 0.86, 8, 1.2),
-      (HydroColors.oceanTeal.withValues(alpha: 0.78), 0.96, 6, 2.3),
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final layers = <(Color, Color, double, double, double, double)>[
+      (
+        HydroColors.white.withValues(alpha: .06),
+        HydroColors.crystalAqua.withValues(alpha: .5),
+        .70,
+        .062,
+        -.55,
+        1.25,
+      ),
+      (
+        HydroColors.lagoonBlue.withValues(alpha: .18),
+        HydroColors.cyanHighlight.withValues(alpha: .3),
+        .82,
+        .047,
+        1.1,
+        1.55,
+      ),
+      (
+        HydroColors.oceanTeal.withValues(alpha: .12),
+        HydroColors.lagoonBlue.withValues(alpha: .38),
+        .93,
+        .025,
+        2.4,
+        1.8,
+      ),
     ];
-    for (final (color, level, amplitude, offset) in layers) {
-      final path = Path()..moveTo(0, size.height * level);
-      for (double x = 0; x <= size.width; x += 5) {
+    for (var index = 0; index < layers.length; index++) {
+      final (top, bottom, level, amplitude, offset, frequency) = layers[index];
+      final edge = Path()..moveTo(0, size.height * level);
+      for (double x = 3; x <= size.width; x += 3) {
         final progress = x / size.width;
+        final primary = math.sin(
+          progress * math.pi * 2 * frequency + phase + offset,
+        );
+        final secondary = math.sin(
+          progress * math.pi * 4.2 * frequency - phase * .55 + offset * 1.8,
+        );
         final y =
             size.height * level +
-            math.sin(progress * math.pi * 2 + phase + offset) * amplitude;
-        path.lineTo(x, y);
+            size.height * amplitude * (primary + .19 * secondary);
+        edge.lineTo(x, y);
       }
-      path
-        ..lineTo(size.width, size.height)
-        ..lineTo(0, size.height)
-        ..close();
-      canvas.drawPath(path, Paint()..color = color);
+      edge.lineTo(size.width, size.height);
+      edge.lineTo(0, size.height);
+      edge.close();
+      canvas.drawPath(
+        edge,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, bottom],
+          ).createShader(bounds),
+      );
+
+      final highlight = Path();
+      for (double x = 0; x <= size.width; x += 3) {
+        final progress = x / size.width;
+        final primary = math.sin(
+          progress * math.pi * 2 * frequency + phase + offset,
+        );
+        final secondary = math.sin(
+          progress * math.pi * 4.2 * frequency - phase * .55 + offset * 1.8,
+        );
+        final y =
+            size.height * level +
+            size.height * amplitude * (primary + .19 * secondary);
+        if (x == 0) {
+          highlight.moveTo(x, y);
+        } else {
+          highlight.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(
+        highlight,
+        Paint()
+          ..color = HydroColors.white.withValues(alpha: index == 0 ? .68 : .36)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = index == 0 ? 1.5 : 1
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    const bubbles = <(double, double, double)>[
+      (.84, .69, 6.5),
+      (.9, .62, 3.5),
+      (.94, .54, 7),
+      (.12, .83, 5),
+      (.22, .74, 3.5),
+      (.75, .88, 4.5),
+    ];
+    for (var i = 0; i < bubbles.length; i++) {
+      final (x, y, radius) = bubbles[i];
+      final center = Offset(
+        size.width * x + math.sin(phase + i) * radius * .32,
+        size.height * y + math.cos(phase * .7 + i * 1.8) * radius * .5,
+      );
+      final bubble = Rect.fromCircle(center: center, radius: radius);
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(-.35, -.4),
+            colors: [
+              HydroColors.white.withValues(alpha: .86),
+              HydroColors.lagoonBlue.withValues(alpha: .28),
+              HydroColors.cyanHighlight.withValues(alpha: .1),
+            ],
+          ).createShader(bubble),
+      );
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = HydroColors.white.withValues(alpha: .75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .8,
+      );
+      canvas.drawCircle(
+        center + Offset(-radius * .28, -radius * .32),
+        radius * .18,
+        Paint()..color = HydroColors.white.withValues(alpha: .94),
+      );
     }
   }
 

@@ -10,10 +10,17 @@ void main() {
       createdAt: DateTime.utc(2026, 12, 17),
       thumbnail: 'jpeg-data',
       prediction: const PredictionResult(
-        text: '00128',
+        text: '001286',
         confidence: 0.9,
         durationMs: 120,
-        model: ModelOption(id: 'reader-a', name: 'Lecteur A'),
+        model: ModelOption(
+          id: 'vit_multihead_5_6_s42',
+          name: 'ViT Multi-head (5/6 digits)',
+          outputLengths: [5, 6],
+        ),
+        positionScores: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9],
+        scoreSemantics: 'Uncalibrated',
+        modelOutput: {'raw_characters': '001286'},
       ),
       actualValue: '00123',
     );
@@ -22,10 +29,13 @@ void main() {
 
     expect(restored.id, entry.id);
     expect(restored.thumbnail, entry.thumbnail);
-    expect(restored.prediction.text, '00128');
+    expect(restored.prediction.text, '001286');
     expect(restored.actualValue, '00123');
     expect(restored.isVerified, isTrue);
     expect(restored.isCorrect, isFalse);
+    expect(restored.prediction.model.outputLengths, [5, 6]);
+    expect(restored.prediction.positionScores, [0.9, 0.9, 0.9, 0.9, 0.9, 0.9]);
+    expect(restored.prediction.modelOutput?['raw_characters'], '001286');
   });
 
   test(
@@ -50,6 +60,7 @@ void main() {
       expect(restored.prediction.durationMs, isNull);
       expect(restored.prediction.model.architecture, isNull);
       expect(restored.prediction.model.capabilities, isEmpty);
+      expect(restored.prediction.model.outputLengths, [5]);
     },
   );
 

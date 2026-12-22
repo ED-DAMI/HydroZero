@@ -15,9 +15,15 @@ class AppStrings {
     'home': 'Accueil',
     'scan': 'Scanner',
     'history': 'Historique',
+    'arena': 'Arène',
     'settings': 'Réglages',
     'homeEyebrow': 'INTELLIGENCE DES COMPTEURS D’EAU',
     'homeTitle': 'Every drop. Every digit.',
+    'dailyAverage': 'Moyenne quotidienne',
+    'monthlyTotal': 'Total mensuel',
+    'notEnoughData': 'Données insuffisantes',
+    'meterDataRequirement': 'Même compteur identifié requis.',
+    'tapToScan': 'Toucher pour scanner',
     'latestReading': 'Dernière lecture',
     'noLatestReading': 'Vos lectures apparaîtront ici après un scan.',
     'homeDescription':
@@ -68,6 +74,17 @@ class AppStrings {
     'modelFailed': 'Échec de la prédiction pour ce modèle.',
     'notAvailable': 'Indisponible',
     'comparison': 'Comparaison des modèles',
+    'arenaSubtitle': 'Une image. Plusieurs perspectives.',
+    'noImageInArena': 'Choisissez une image pour comparer les modèles.',
+    'chooseForArena': 'Choisir une image',
+    'historyAll': 'Tout',
+    'historyConfirmed': 'Confirmées',
+    'historyCorrected': 'Corrigées',
+    'historyByModel': 'Par modèle',
+    'today': 'Aujourd’hui',
+    'yesterday': 'Hier',
+    'earlier': 'Plus tôt',
+    'verifiedOf': '{verified} sur {total} vérifiées',
     'noHistory': 'Aucune lecture pour le moment.',
     'clearHistory': 'Vider l’historique',
     'exportCsv': 'Exporter en CSV',
@@ -139,9 +156,15 @@ class AppStrings {
     'home': 'Home',
     'scan': 'Scan',
     'history': 'History',
+    'arena': 'Arena',
     'settings': 'Settings',
     'homeEyebrow': 'WATER METER INTELLIGENCE',
     'homeTitle': 'Every drop. Every digit.',
+    'dailyAverage': 'Daily Average',
+    'monthlyTotal': 'Monthly Total',
+    'notEnoughData': 'Not enough data',
+    'meterDataRequirement': 'One identified meter is required.',
+    'tapToScan': 'Tap to scan',
     'latestReading': 'Latest reading',
     'noLatestReading': 'Your readings will appear here after a scan.',
     'homeDescription':
@@ -192,6 +215,17 @@ class AppStrings {
     'modelFailed': 'Prediction failed for this model.',
     'notAvailable': 'Unavailable',
     'comparison': 'Model comparison',
+    'arenaSubtitle': 'One image. Multiple perspectives.',
+    'noImageInArena': 'Choose an image to compare the models.',
+    'chooseForArena': 'Choose an image',
+    'historyAll': 'All',
+    'historyConfirmed': 'Confirmed',
+    'historyCorrected': 'Corrected',
+    'historyByModel': 'By Model',
+    'today': 'Today',
+    'yesterday': 'Yesterday',
+    'earlier': 'Earlier',
+    'verifiedOf': '{verified} of {total} verified',
     'noHistory': 'No readings yet.',
     'clearHistory': 'Clear history',
     'exportCsv': 'Export CSV',
@@ -262,9 +296,15 @@ class AppStrings {
   static String get home => _text('home');
   static String get scan => _text('scan');
   static String get history => _text('history');
+  static String get arena => _text('arena');
   static String get settings => _text('settings');
   static String get homeEyebrow => _text('homeEyebrow');
   static String get homeTitle => _text('homeTitle');
+  static String get dailyAverage => _text('dailyAverage');
+  static String get monthlyTotal => _text('monthlyTotal');
+  static String get notEnoughData => _text('notEnoughData');
+  static String get meterDataRequirement => _text('meterDataRequirement');
+  static String get tapToScan => _text('tapToScan');
   static String get latestReading => _text('latestReading');
   static String get noLatestReading => _text('noLatestReading');
   static String get homeDescription => _text('homeDescription');
@@ -311,6 +351,17 @@ class AppStrings {
   static String get modelFailed => _text('modelFailed');
   static String get notAvailable => _text('notAvailable');
   static String get comparison => _text('comparison');
+  static String get arenaSubtitle => _text('arenaSubtitle');
+  static String get noImageInArena => _text('noImageInArena');
+  static String get chooseForArena => _text('chooseForArena');
+  static String get historyAll => _text('historyAll');
+  static String get historyConfirmed => _text('historyConfirmed');
+  static String get historyCorrected => _text('historyCorrected');
+  static String get historyByModel => _text('historyByModel');
+  static String get today => _text('today');
+  static String get yesterday => _text('yesterday');
+  static String get earlier => _text('earlier');
+  static String get verifiedOf => _text('verifiedOf');
   static String get noHistory => _text('noHistory');
   static String get clearHistory => _text('clearHistory');
   static String get exportCsv => _text('exportCsv');

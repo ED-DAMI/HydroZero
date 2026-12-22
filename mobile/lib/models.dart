@@ -6,12 +6,14 @@ class ModelOption {
     required this.name,
     this.architecture,
     this.capabilities = const [],
+    this.outputLengths = const [5],
   });
 
   final String id;
   final String name;
   final String? architecture;
   final List<String> capabilities;
+  final List<int> outputLengths;
 
   @override
   bool operator ==(Object other) =>
@@ -19,11 +21,17 @@ class ModelOption {
       other.id == id &&
       other.name == name &&
       other.architecture == architecture &&
-      _listEquals(other.capabilities, capabilities);
+      _listEquals(other.capabilities, capabilities) &&
+      _intListEquals(other.outputLengths, outputLengths);
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, architecture, Object.hashAll(capabilities));
+  int get hashCode => Object.hash(
+    id,
+    name,
+    architecture,
+    Object.hashAll(capabilities),
+    Object.hashAll(outputLengths),
+  );
 
   factory ModelOption.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -33,6 +41,7 @@ class ModelOption {
     }
     final architecture = json['architecture'];
     final rawCapabilities = json['capabilities'];
+    final rawOutputLengths = json['output_lengths'];
     return ModelOption(
       id: id,
       name: name,
@@ -40,6 +49,12 @@ class ModelOption {
       capabilities: rawCapabilities is List
           ? rawCapabilities.whereType<String>().toList(growable: false)
           : const [],
+      outputLengths: rawOutputLengths is List
+          ? rawOutputLengths
+                .whereType<num>()
+                .map((value) => value.toInt())
+                .toList(growable: false)
+          : const [5],
     );
   }
 }
@@ -61,18 +76,33 @@ bool _listEquals(List<String> left, List<String> right) {
   return true;
 }
 
+bool _intListEquals(List<int> left, List<int> right) {
+  if (identical(left, right)) return true;
+  if (left.length != right.length) return false;
+  for (var index = 0; index < left.length; index++) {
+    if (left[index] != right[index]) return false;
+  }
+  return true;
+}
+
 class PredictionResult {
   const PredictionResult({
     required this.text,
     required this.confidence,
     required this.durationMs,
     required this.model,
+    this.positionScores = const [],
+    this.scoreSemantics,
+    this.modelOutput,
   });
 
   final String text;
   final double? confidence;
   final int? durationMs;
   final ModelOption model;
+  final List<double> positionScores;
+  final String? scoreSemantics;
+  final Map<String, dynamic>? modelOutput;
 }
 
 class HistoryEntry {
@@ -112,6 +142,10 @@ class HistoryEntry {
     'modelName': prediction.model.name,
     'modelArchitecture': prediction.model.architecture,
     'modelCapabilities': prediction.model.capabilities,
+    'modelOutputLengths': prediction.model.outputLengths,
+    'positionScores': prediction.positionScores,
+    'scoreSemantics': prediction.scoreSemantics,
+    'modelOutput': prediction.modelOutput,
     'actualValue': actualValue,
   };
 
@@ -123,6 +157,10 @@ class HistoryEntry {
     final modelName = json['modelName'];
     final modelArchitecture = json['modelArchitecture'];
     final rawModelCapabilities = json['modelCapabilities'];
+    final rawModelOutputLengths = json['modelOutputLengths'];
+    final rawPositionScores = json['positionScores'];
+    final rawScoreSemantics = json['scoreSemantics'];
+    final rawModelOutput = json['modelOutput'];
     final id = json['id'];
     final createdAt = json['createdAt'];
     final thumbnail = json['thumbnail'];
@@ -134,6 +172,8 @@ class HistoryEntry {
         modelId is! String ||
         modelName is! String ||
         (modelArchitecture != null && modelArchitecture is! String) ||
+        (rawScoreSemantics != null && rawScoreSemantics is! String) ||
+        (rawModelOutput != null && rawModelOutput is! Map<String, dynamic>) ||
         id is! String ||
         createdAt is! String ||
         thumbnail is! String ||
@@ -155,7 +195,21 @@ class HistoryEntry {
           capabilities: rawModelCapabilities is List
               ? rawModelCapabilities.whereType<String>().toList(growable: false)
               : const [],
+          outputLengths: rawModelOutputLengths is List
+              ? rawModelOutputLengths
+                    .whereType<num>()
+                    .map((value) => value.toInt())
+                    .toList(growable: false)
+              : const [5],
         ),
+        positionScores: rawPositionScores is List
+            ? rawPositionScores
+                  .whereType<num>()
+                  .map((value) => value.toDouble())
+                  .toList(growable: false)
+            : const [],
+        scoreSemantics: rawScoreSemantics as String?,
+        modelOutput: rawModelOutput as Map<String, dynamic>?,
       ),
       actualValue: actualValue,
     );
