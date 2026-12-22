@@ -1,0 +1,32 @@
+perturbation,niveau,CRNN 5 chiffres,CNN multi-têtes,Wheel CNN,ViT multi-têtes
+Aucune,0,0.972,0.931,0.987,0.982
+Flou gaussien,1,0.972,0.937,0.985,0.983
+Flou gaussien,2,0.968,0.924,0.969,0.971
+Flou gaussien,3,0.947,0.785,0.851,0.917
+Assombrissement,1,0.97,0.928,0.986,0.981
+Assombrissement,2,0.95,0.908,0.986,0.979
+Assombrissement,3,0.826,0.716,0.987,0.975
+Surexposition,1,0.906,0.85,0.943,0.916
+Surexposition,2,0.679,0.571,0.76,0.676
+Surexposition,3,0.465,0.373,0.543,0.469
+Contraste réduit,1,0.97,0.931,0.987,0.982
+Contraste réduit,2,0.964,0.932,0.986,0.978
+Contraste réduit,3,0.943,0.834,0.987,0.951
+Rotation,1,0.974,0.908,0.981,0.983
+Rotation,2,0.96,0.834,0.956,0.969
+Rotation,3,0.845,0.524,0.796,0.899
+Bruit gaussien,1,0.972,0.926,0.976,0.978
+Bruit gaussien,2,0.97,0.811,0.748,0.972
+Bruit gaussien,3,0.965,0.592,0.387,0.94
+Compression JPEG,1,0.972,0.923,0.984,0.985
+Compression JPEG,2,0.971,0.91,0.986,0.977
+Compression JPEG,3,0.961,0.752,0.962,0.954
+Marges ajoutées,1,0.968,0.827,0.956,0.988
+Marges ajoutées,2,0.808,0.233,0.593,0.965
+Marges ajoutées,3,0.163,0.019,0.002,0.591
+Rognage serré,1,0.965,0.908,0.97,0.984
+Rognage serré,2,0.793,0.722,0.715,0.824
+Rognage serré,3,0.009,0.095,0.055,0.084
+Basse résolution,1,0.971,0.932,0.983,0.983
+Basse résolution,2,0.969,0.935,0.981,0.974
+Basse résolution,3,0.958,0.826,0.952,0.961
