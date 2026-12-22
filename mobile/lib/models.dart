@@ -112,11 +112,13 @@ class HistoryEntry {
     required this.thumbnail,
     required this.prediction,
     required this.actualValue,
+    this.sourceThumbnail,
   });
 
   final String id;
   final DateTime createdAt;
   final String thumbnail;
+  final String? sourceThumbnail;
   final PredictionResult prediction;
   final String actualValue;
 
@@ -127,6 +129,7 @@ class HistoryEntry {
     id: id,
     createdAt: createdAt,
     thumbnail: thumbnail,
+    sourceThumbnail: sourceThumbnail,
     prediction: prediction,
     actualValue: actualValue ?? this.actualValue,
   );
@@ -135,6 +138,7 @@ class HistoryEntry {
     'id': id,
     'createdAt': createdAt.toIso8601String(),
     'thumbnail': thumbnail,
+    'sourceThumbnail': sourceThumbnail,
     'text': prediction.text,
     'confidence': prediction.confidence,
     'durationMs': prediction.durationMs,
@@ -164,6 +168,7 @@ class HistoryEntry {
     final id = json['id'];
     final createdAt = json['createdAt'];
     final thumbnail = json['thumbnail'];
+    final sourceThumbnail = json['sourceThumbnail'];
     final actualValue = json['actualValue'];
 
     if (text is! String ||
@@ -177,6 +182,7 @@ class HistoryEntry {
         id is! String ||
         createdAt is! String ||
         thumbnail is! String ||
+        (sourceThumbnail != null && sourceThumbnail is! String) ||
         actualValue is! String) {
       throw const FormatException('Invalid history entry');
     }
@@ -184,6 +190,7 @@ class HistoryEntry {
       id: id,
       createdAt: DateTime.parse(createdAt),
       thumbnail: thumbnail,
+      sourceThumbnail: sourceThumbnail as String?,
       prediction: PredictionResult(
         text: text,
         confidence: (confidence as num?)?.toDouble(),

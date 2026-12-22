@@ -16,6 +16,12 @@ class AppStrings {
     'scan': 'Scanner',
     'history': 'Historique',
     'arena': 'Arène',
+    'arenaTitle': 'Arène des modèles',
+    'readyToCompare': 'Prêt à comparer',
+    'verificationRate': 'Taux de vérification',
+    'humanVerification': 'Vérification humaine',
+    'confirmedStatus': 'Confirmée',
+    'correctedStatus': 'Corrigée',
     'settings': 'Réglages',
     'homeEyebrow': 'INTELLIGENCE DES COMPTEURS D’EAU',
     'homeTitle': 'Every drop. Every digit.',
@@ -157,6 +163,12 @@ class AppStrings {
     'scan': 'Scan',
     'history': 'History',
     'arena': 'Arena',
+    'arenaTitle': 'Model Arena',
+    'readyToCompare': 'Ready to compare',
+    'verificationRate': 'Verification rate',
+    'humanVerification': 'Human verification',
+    'confirmedStatus': 'Confirmed',
+    'correctedStatus': 'Corrected',
     'settings': 'Settings',
     'homeEyebrow': 'WATER METER INTELLIGENCE',
     'homeTitle': 'Every drop. Every digit.',
@@ -297,6 +309,12 @@ class AppStrings {
   static String get scan => _text('scan');
   static String get history => _text('history');
   static String get arena => _text('arena');
+  static String get arenaTitle => _text('arenaTitle');
+  static String get readyToCompare => _text('readyToCompare');
+  static String get verificationRate => _text('verificationRate');
+  static String get humanVerification => _text('humanVerification');
+  static String get confirmedStatus => _text('confirmedStatus');
+  static String get correctedStatus => _text('correctedStatus');
   static String get settings => _text('settings');
   static String get homeEyebrow => _text('homeEyebrow');
   static String get homeTitle => _text('homeTitle');

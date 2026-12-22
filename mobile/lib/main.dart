@@ -84,6 +84,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   List<PredictionResult> _results = [];
   Map<ModelOption, String> _comparisonFailures = {};
   Uint8List? _sentImage;
+  Uint8List? _sourceImageBytes;
   String? _sourceImagePath;
   bool _showBrandSplash = true;
   bool _isLoadingModels = true;
@@ -332,6 +333,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     try {
       setState(() {
         _sourceImagePath = picked.path;
+        _sourceImageBytes = null;
         _results = [];
         _comparisonFailures = {};
         _recognitionError = null;
@@ -350,6 +352,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       if (img.decodeImage(originalBytes) == null) {
         throw const FormatException('Unsupported image data.');
       }
+      if (mounted) setState(() => _sourceImageBytes = originalBytes);
       if (!mounted) return;
       final cropped = await Navigator.of(context).push<Uint8List>(
         MaterialPageRoute(
@@ -499,6 +502,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             ]
           : predictions;
       final thumb = _makeThumbnail(imageBytes);
+      final sourceThumb = _makeThumbnail(_sourceImageBytes ?? imageBytes);
       final actualValue = _actualController.text.trim();
       final entries = predictions
           .map(
@@ -506,6 +510,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               id: '${DateTime.now().microsecondsSinceEpoch}_${prediction.model.id}',
               createdAt: DateTime.now(),
               thumbnail: base64Encode(thumb),
+              sourceThumbnail: base64Encode(sourceThumb),
               prediction: prediction,
               actualValue: actualValue,
             ),
@@ -811,8 +816,11 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     final compactHeader = MediaQuery.sizeOf(context).width < 390;
     return Stack(
       children: [
+        const Positioned.fill(child: HydroCrystalBackdrop()),
         Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
+            backgroundColor: Colors.transparent,
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -878,7 +886,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
           height: 68,
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            color: HydroColors.white.withValues(alpha: .94),
+            color: HydroColors.white.withValues(alpha: .78),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(color: HydroColors.white, width: 1.4),
             boxShadow: [
@@ -1019,7 +1027,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
       children: [
         HydroWaveHero(
-          height: 320,
+          height: 260,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1030,6 +1038,41 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             ],
           ),
         ),
+        if (_modelsError != null) ...[
+          const SizedBox(height: 8),
+          _glassCard(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.cloud_off_outlined,
+                    color: HydroColors.oceanTeal,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _modelsError!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: AppStrings.retry,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _loadModels,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: HydroColors.primaryBlue,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         Row(
           children: [
@@ -1050,14 +1093,6 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
         ),
         const SizedBox(height: 12),
         _buildLatestReadingCard(latest),
-        if (_modelsError != null) ...[
-          const SizedBox(height: 10),
-          TextButton.icon(
-            onPressed: _loadModels,
-            icon: const Icon(Icons.refresh),
-            label: Text(_modelsError!),
-          ),
-        ],
       ],
     );
   }
@@ -1069,12 +1104,14 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
       children: [
         HydroWaveHero(
-          height: 172,
+          height: 96,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                AppStrings.arena,
+                AppStrings.arenaTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(
                   context,
                 ).textTheme.headlineMedium?.copyWith(fontSize: 30),
@@ -1084,14 +1121,16 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               const SizedBox(height: 3),
               Text(
                 AppStrings.arenaSubtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         _arenaSelectedImage(first),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (_models.isEmpty)
           _modelCatalogMessage(
             _modelsError ?? AppStrings.emptyModels,
@@ -1147,38 +1186,41 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Widget _arenaSelectedImage(PredictionResult? result) {
+    final previewBytes = _sourceImageBytes ?? _sentImage;
+    final imageWidth = previewBytes == null ? 76.0 : 112.0;
+    final imageHeight = previewBytes == null ? 70.0 : 105.0;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: HydroColors.white.withValues(alpha: .92),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: HydroColors.white, width: 1.5),
+        color: HydroColors.white.withValues(alpha: .88),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: HydroColors.white, width: 1.4),
         boxShadow: [
           BoxShadow(
-            color: HydroColors.primaryBlue.withValues(alpha: .08),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+            color: HydroColors.primaryBlue.withValues(alpha: .07),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              width: 112,
-              height: 105,
-              child: _sentImage == null
+              width: imageWidth,
+              height: imageHeight,
+              child: previewBytes == null
                   ? const ColoredBox(
                       color: HydroColors.crystalAqua,
                       child: Icon(
                         Icons.image_search_outlined,
                         color: HydroColors.primaryBlue,
-                        size: 34,
+                        size: 30,
                       ),
                     )
                   : Image.memory(
-                      _sentImage!,
+                      previewBytes,
                       fit: BoxFit.contain,
                       errorBuilder: (_, _, _) => const ColoredBox(
                         color: HydroColors.crystalAqua,
@@ -1187,19 +1229,22 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     ),
             ),
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   AppStrings.chooseImage,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 9),
+                const SizedBox(height: 6),
                 if (result == null)
                   Text(
                     AppStrings.noImageInArena,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium,
                   )
                 else ...[
@@ -1275,7 +1320,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               else
                 Expanded(
                   child: Text(
-                    failure ?? AppStrings.notAvailable,
+                    failure ?? AppStrings.readyToCompare,
                     textAlign: TextAlign.end,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1349,7 +1394,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   Widget _buildHomeHero() {
     const sloganStyle = TextStyle(
       color: HydroColors.deepNavy,
-      fontSize: 48,
+      fontSize: 46,
       height: 1.02,
       fontWeight: FontWeight.w900,
       letterSpacing: -2.1,
@@ -1358,8 +1403,8 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       padding: const EdgeInsets.fromLTRB(1, 6, 1, 0),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final waveWidth = (constraints.maxWidth * 0.52).clamp(145.0, 178.0);
-          final waveIndent = (constraints.maxWidth * 0.39).clamp(108.0, 150.0);
+          final waveWidth = (constraints.maxWidth * 0.46).clamp(165.0, 184.0);
+          final waveIndent = (constraints.maxWidth * 0.025).clamp(5.0, 10.0);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1474,21 +1519,21 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
 
   Widget _buildLatestReadingCard(HistoryEntry? entry) {
     return Material(
-      color: HydroColors.white.withValues(alpha: .9),
-      borderRadius: BorderRadius.circular(24),
+      color: HydroColors.white.withValues(alpha: .82),
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         onTap: entry == null ? null : () => _showHistoryDetails(entry),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(color: HydroColors.white, width: 1.4),
             boxShadow: [
               BoxShadow(
-                color: HydroColors.primaryBlue.withValues(alpha: .08),
-                blurRadius: 15,
-                offset: const Offset(0, 5),
+                color: HydroColors.primaryBlue.withValues(alpha: .075),
+                blurRadius: 13,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -1505,8 +1550,13 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppStrings.latestReading,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            AppStrings.latestReading.toUpperCase(),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: HydroColors.inkMuted,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: .45,
+                                ),
                           ),
                           Text(
                             AppStrings.noLatestReading,
@@ -1520,68 +1570,82 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            AppStrings.latestReading,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        _statusPill(
-                          entry.isVerified
-                              ? (entry.isCorrect
-                                    ? AppStrings.correct
-                                    : AppStrings.incorrect)
-                              : AppStrings.awaitingVerification,
-                          positive: entry.isVerified && entry.isCorrect,
-                        ),
-                      ],
+                    Text(
+                      AppStrings.latestReading.toUpperCase(),
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: HydroColors.inkMuted,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .45,
+                      ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 7),
                     Row(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(15),
-                          child: _historyThumbnail(entry),
+                          borderRadius: BorderRadius.circular(12),
+                          child: _historyThumbnail(
+                            entry,
+                            width: 84,
+                            height: 58,
+                          ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 9),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              HydroMeterDisplay(
-                                reading: entry.prediction.text,
-                                compact: true,
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _readingText(
+                                      entry.prediction.text,
+                                      entry.actualValue,
+                                      fontSize: 25,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  _statusPill(
+                                    _historyStatus(entry),
+                                    positive:
+                                        entry.isVerified && entry.isCorrect,
+                                    compact: true,
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 1),
                               Text(
                                 entry.prediction.model.name,
-                                maxLines: 2,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               Text(
                                 _formatTimestamp(entry.createdAt),
-                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(color: HydroColors.inkMuted),
                               ),
                               if (entry.isVerified &&
                                   entry.actualValue != entry.prediction.text)
                                 Text(
-                                  '${AppStrings.actualValueColumn}: ${entry.actualValue}',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: HydroColors.coral,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                  '${AppStrings.prediction}: ${entry.prediction.text}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(color: HydroColors.coral),
                                 ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 2),
                         const Icon(
                           Icons.chevron_right_rounded,
                           color: HydroColors.primaryBlue,
+                          size: 21,
                         ),
                       ],
                     ),
@@ -1592,9 +1656,16 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     );
   }
 
-  Widget _statusPill(String label, {required bool positive}) {
+  Widget _statusPill(
+    String label, {
+    required bool positive,
+    bool compact = false,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 10,
+        vertical: compact ? 3 : 6,
+      ),
       decoration: BoxDecoration(
         color: positive
             ? HydroColors.mintTeal.withValues(alpha: .28)
@@ -1603,9 +1674,11 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: positive ? HydroColors.deepNavy : HydroColors.deepNavy,
-          fontSize: 11,
+          color: HydroColors.deepNavy,
+          fontSize: compact ? 10 : 11,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -1618,7 +1691,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
       children: [
         HydroWaveHero(
-          height: 122,
+          height: 80,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1633,14 +1706,14 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         _scanPreview(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         _selectedModelPill(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         _scanControls(),
         if (_isProcessing) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           if (_isSendingRequest)
             HydroDropLoader(label: AppStrings.sending)
           else
@@ -1706,7 +1779,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
           children: [
             if (_sentImage != null)
               HydroScanningOverlay(
-                scanning: _isSendingRequest,
+                scanning: true,
                 child: Image.memory(
                   _sentImage!,
                   fit: BoxFit.contain,
@@ -1730,20 +1803,6 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 icon: const Icon(Icons.grid_view_rounded),
               ),
             ),
-            if (_sentImage != null)
-              Positioned(
-                left: 10,
-                bottom: 10,
-                child: OutlinedButton.icon(
-                  onPressed: _isProcessing ? null : _adjustCrop,
-                  icon: const Icon(Icons.crop_free_rounded, size: 18),
-                  label: Text(AppStrings.adjustCrop),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: HydroColors.white.withValues(alpha: .92),
-                    minimumSize: const Size(0, 40),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -1751,7 +1810,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Widget _scanEmptyState() => HydroScanningOverlay(
-    scanning: false,
+    scanning: true,
     child: Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -1787,57 +1846,58 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
 
   Widget _selectedModelPill() {
     final model = _selectedModel;
+    final modelLabel =
+        model?.name ??
+        (_isLoadingModels ? AppStrings.loading : AppStrings.modelsUnavailable);
     return Material(
-      color: HydroColors.white.withValues(alpha: .9),
-      borderRadius: BorderRadius.circular(25),
+      color: HydroColors.white.withValues(alpha: .8),
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
-        borderRadius: BorderRadius.circular(25),
-        onTap: _models.isEmpty ? null : _showModelPicker,
+        borderRadius: BorderRadius.circular(24),
+        onTap: _showModelPicker,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 68),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: HydroColors.white, width: 1.5),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: HydroColors.white, width: 1.4),
             boxShadow: [
               BoxShadow(
-                color: HydroColors.primaryBlue.withValues(alpha: .07),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: HydroColors.primaryBlue.withValues(alpha: .065),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: HydroColors.crystalAqua,
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(_modelIcon(model), color: HydroColors.primaryBlue),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       AppStrings.model,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.labelSmall,
                     ),
                     Text(
-                      model?.name ??
-                          (_isLoadingModels
-                              ? AppStrings.loading
-                              : (_modelsError ?? AppStrings.emptyModels)),
-                      maxLines: 2,
+                      modelLabel,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        fontSize: 16,
+                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -1941,39 +2001,35 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     VoidCallback? onTap, {
     bool primary = false,
   }) {
+    final dimension = primary ? 68.0 : 58.0;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: label,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: primary
-                ? HydroColors.primaryBlue
-                : HydroColors.white.withValues(alpha: .94),
-            shape: const CircleBorder(),
-            elevation: 2,
-            shadowColor: HydroColors.primaryBlue.withValues(alpha: .13),
-            child: IconButton(
-              onPressed: onTap,
-              tooltip: label,
-              icon: Icon(
-                icon,
-                color: primary ? HydroColors.white : HydroColors.deepNavy,
-              ),
-              iconSize: primary ? 27 : 23,
-              padding: EdgeInsets.all(primary ? 17 : 14),
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: primary
+              ? HydroColors.primaryBlue
+              : HydroColors.white.withValues(alpha: .94),
+          shape: const CircleBorder(),
+          elevation: 2,
+          shadowColor: HydroColors.primaryBlue.withValues(alpha: .13),
+          child: IconButton(
+            onPressed: onTap,
+            constraints: BoxConstraints.tightFor(
+              width: dimension,
+              height: dimension,
             ),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              icon,
+              color: primary ? HydroColors.white : HydroColors.deepNavy,
+            ),
+            iconSize: primary ? 27 : 23,
+            tooltip: label,
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1997,7 +2053,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
       children: [
         HydroWaveHero(
-          height: 164,
+          height: 88,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2014,12 +2070,6 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     const SizedBox(height: 4),
                     HydroFlowSineWave(width: 142, height: 16),
                     const SizedBox(height: 3),
-                    Text(
-                      AppStrings.historyLocalNotice,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                   ],
                 ),
               ),
@@ -2051,7 +2101,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         TextField(
           controller: _historySearchController,
           onChanged: (value) => setState(() => _historySearch = value),
@@ -2104,7 +2154,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
           ),
         ],
         const SizedBox(height: 10),
-        _historyVerificationCard(verified, total, rate),
+        if (total > 0) _historyVerificationCard(verified, total, rate),
         const SizedBox(height: 14),
         if (total == 0)
           _historyEmptyState()
@@ -2237,7 +2287,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   Widget _historyVerificationCard(int verified, int total, double rate) {
     return _glassCard(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(
           children: [
             TweenAnimationBuilder<double>(
@@ -2247,29 +2297,31 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                   : const Duration(milliseconds: 600),
               curve: Curves.easeOutCubic,
               builder: (context, value, _) => SizedBox(
-                width: 100,
-                height: 100,
+                width: 128,
+                height: 128,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    CircularProgressIndicator(
-                      value: value,
-                      strokeWidth: 9,
-                      strokeCap: StrokeCap.round,
-                      backgroundColor: HydroColors.crystalAqua,
-                      color: HydroColors.oceanTeal,
+                    CustomPaint(
+                      size: const Size.square(128),
+                      painter: HydroVerificationDonutPainter(value: value),
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${(rate * 100).toStringAsFixed(1)}%',
-                          style: Theme.of(context).textTheme.titleMedium
+                          '${(value * 100).toStringAsFixed(1)}%',
+                          style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w900),
                         ),
-                        Text(
-                          AppStrings.verdict,
-                          style: Theme.of(context).textTheme.labelSmall,
+                        SizedBox(
+                          width: 90,
+                          child: Text(
+                            AppStrings.verificationRate,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
                         ),
                       ],
                     ),
@@ -2277,7 +2329,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2299,11 +2351,6 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    AppStrings.historyLocalNotice,
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
@@ -2339,7 +2386,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
 
   Widget _glassCard({required Widget child}) => Container(
     decoration: BoxDecoration(
-      color: HydroColors.white.withValues(alpha: .93),
+      color: HydroColors.white.withValues(alpha: .76),
       borderRadius: BorderRadius.circular(23),
       border: Border.all(color: HydroColors.white, width: 1.3),
       boxShadow: [
@@ -2355,12 +2402,47 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
 
   String _historyDateLabel(DateTime date) {
     final today = DateUtils.dateOnly(DateTime.now());
-    final day = DateUtils.dateOnly(date);
-    if (day == today) return '${AppStrings.today} - ${_formatTimestamp(date)}';
-    if (day == today.subtract(const Duration(days: 1))) {
-      return '${AppStrings.yesterday} — ${_formatTimestamp(date)}';
-    }
-    return '${AppStrings.earlier} — ${_formatTimestamp(date)}';
+    final day = DateUtils.dateOnly(date.toLocal());
+    final label = day == today
+        ? AppStrings.today
+        : day == today.subtract(const Duration(days: 1))
+        ? AppStrings.yesterday
+        : AppStrings.earlier;
+    const englishMonths = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    const frenchMonths = [
+      'janv.',
+      'f\u00e9vr.',
+      'mars',
+      'avr.',
+      'mai',
+      'juin',
+      'juil.',
+      'ao\u00fbt.',
+      'sept.',
+      'oct.',
+      'nov.',
+      'd\u00e9c.',
+    ];
+    final month = AppStrings.languageCode == 'fr'
+        ? frenchMonths[day.month - 1]
+        : englishMonths[day.month - 1];
+    final formattedDate = AppStrings.languageCode == 'fr'
+        ? '${day.day} $month ${day.year}'
+        : '$month ${day.day}, ${day.year}';
+    return '$label \u2014 $formattedDate';
   }
 
   String _formatTimestamp(DateTime date) {
@@ -2370,8 +2452,15 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     final hour = local.hour.toString().padLeft(2, '0');
     final minute = local.minute.toString().padLeft(2, '0');
     return AppStrings.languageCode == 'fr'
-        ? '$day/$month/${local.year} · $hour:$minute'
-        : '$month/$day/${local.year} · $hour:$minute';
+        ? '$day/$month/${local.year} \u00b7 $hour:$minute'
+        : '$month/$day/${local.year} \u00b7 $hour:$minute';
+  }
+
+  String _historyStatus(HistoryEntry entry) {
+    if (!entry.isVerified) return AppStrings.notVerified;
+    return entry.isCorrect
+        ? AppStrings.confirmedStatus
+        : AppStrings.correctedStatus;
   }
 
   List<HistoryEntry> get _filteredHistory {
@@ -2590,10 +2679,35 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
               ],
             ),
             const SizedBox(height: 8),
+            if (_sourceImageBytes != null || _sentImage != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(19),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 150,
+                  child: HydroScanningOverlay(
+                    scanning: true,
+                    child: ColoredBox(
+                      color: HydroColors.crystalAqua.withValues(alpha: .38),
+                      child: Image.memory(
+                        _sourceImageBytes ?? _sentImage!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Center(
+                          child: Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 11),
+            ],
             _statusPill(
               isVerified
-                  ? (isCorrect ? AppStrings.correct : AppStrings.incorrect)
-                  : AppStrings.awaitingVerification,
+                  ? (isCorrect
+                        ? AppStrings.confirmedStatus
+                        : AppStrings.correctedStatus)
+                  : AppStrings.notVerified,
               positive: isVerified && isCorrect,
             ),
             const SizedBox(height: 16),
@@ -2637,7 +2751,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
             ],
             const Divider(height: 24),
             Text(
-              AppStrings.verifiedReading,
+              AppStrings.humanVerification,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 5),
@@ -3016,38 +3130,45 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Widget _buildHistoryEntry(HistoryEntry entry) {
+    final status = _historyStatus(entry);
+    final time = entry.createdAt.toLocal();
+    final timeLabel =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    final durationLabel = entry.prediction.durationMs == null
+        ? null
+        : entry.prediction.durationMs! >= 1000
+        ? AppStrings.secondsLabel(entry.prediction.durationMs! / 1000)
+        : AppStrings.millisecondsLabel(entry.prediction.durationMs!);
     return Material(
-      color: HydroColors.white,
-      borderRadius: BorderRadius.circular(21),
+      color: HydroColors.white.withValues(alpha: .82),
+      borderRadius: BorderRadius.circular(19),
       child: InkWell(
         onTap: () => _showHistoryDetails(entry),
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(19),
         child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(11),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(21),
-            border: Border.all(
-              color: HydroColors.aquaBlue.withValues(alpha: .5),
-            ),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: HydroColors.white, width: 1.2),
             boxShadow: [
               BoxShadow(
-                color: HydroColors.deepNavy.withValues(alpha: .045),
-                blurRadius: 10,
+                color: HydroColors.primaryBlue.withValues(alpha: .055),
+                blurRadius: 9,
                 offset: const Offset(0, 3),
               ),
             ],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(15),
+                borderRadius: BorderRadius.circular(12),
                 child: _historyThumbnail(entry),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -3059,67 +3180,55 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                             fontSize: 23,
                           ),
                         ),
-                        _statusPill(
-                          entry.isVerified
-                              ? (entry.isCorrect
-                                    ? AppStrings.correct
-                                    : AppStrings.incorrect)
-                              : AppStrings.notVerified,
-                          positive: entry.isVerified && entry.isCorrect,
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: HydroColors.oceanTeal,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _formatTimestamp(entry.createdAt),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 1),
                     Text(
                       entry.prediction.model.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: HydroColors.deepNavy,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (entry.isVerified &&
-                        entry.actualValue != entry.prediction.text) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        '${AppStrings.actualValueColumn}: ${entry.actualValue}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: HydroColors.coral,
-                          fontWeight: FontWeight.w700,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          timeLabel,
+                          style: Theme.of(context).textTheme.labelSmall,
                         ),
-                      ),
-                    ],
-                    if (entry.prediction.durationMs != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
+                        if (durationLabel != null) ...[
+                          const SizedBox(width: 7),
                           const Icon(
                             Icons.timer_outlined,
-                            size: 14,
+                            size: 13,
                             color: HydroColors.oceanTeal,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            AppStrings.millisecondsLabel(
-                              entry.prediction.durationMs!,
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              durationLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall,
                             ),
-                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
-                      ),
-                    ],
+                        const Spacer(),
+                        _statusPill(
+                          status,
+                          positive: entry.isVerified && entry.isCorrect,
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: HydroColors.oceanTeal,
               ),
             ],
           ),
@@ -3128,33 +3237,38 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     );
   }
 
-  Widget _historyThumbnail(HistoryEntry entry) {
+  Widget _historyThumbnail(
+    HistoryEntry entry, {
+    double width = 96,
+    double height = 66,
+  }) {
     try {
-      final bytes = base64Decode(entry.thumbnail);
+      final bytes = base64Decode(entry.sourceThumbnail ?? entry.thumbnail);
       return Image.memory(
         bytes,
-        width: 76,
-        height: 78,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _thumbnailUnavailable(),
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) =>
+            _thumbnailUnavailable(width: width, height: height),
       );
     } on FormatException {
-      return _thumbnailUnavailable();
+      return _thumbnailUnavailable(width: width, height: height);
     }
   }
 
-  Widget _thumbnailUnavailable() => const SizedBox(
-    width: 76,
-    height: 78,
-    child: ColoredBox(
-      color: HydroColors.softAqua,
-      child: Icon(
-        Icons.image_not_supported_outlined,
-        color: HydroColors.inkMuted,
-      ),
-    ),
-  );
-
+  Widget _thumbnailUnavailable({double width = 96, double height = 66}) =>
+      SizedBox(
+        width: width,
+        height: height,
+        child: const ColoredBox(
+          color: HydroColors.softAqua,
+          child: Icon(
+            Icons.image_not_supported_outlined,
+            color: HydroColors.inkMuted,
+          ),
+        ),
+      );
   Future<void> _showHistoryDetails(HistoryEntry entry) async {
     await showDialog<void>(
       context: context,

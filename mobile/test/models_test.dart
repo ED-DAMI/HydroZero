@@ -9,6 +9,7 @@ void main() {
       id: 'attempt-1',
       createdAt: DateTime.utc(2026, 12, 17),
       thumbnail: 'jpeg-data',
+      sourceThumbnail: 'full-meter-jpeg-data',
       prediction: const PredictionResult(
         text: '001286',
         confidence: 0.9,
@@ -29,6 +30,7 @@ void main() {
 
     expect(restored.id, entry.id);
     expect(restored.thumbnail, entry.thumbnail);
+    expect(restored.sourceThumbnail, entry.sourceThumbnail);
     expect(restored.prediction.text, '001286');
     expect(restored.actualValue, '00123');
     expect(restored.isVerified, isTrue);
@@ -61,6 +63,7 @@ void main() {
       expect(restored.prediction.model.architecture, isNull);
       expect(restored.prediction.model.capabilities, isEmpty);
       expect(restored.prediction.model.outputLengths, [5]);
+      expect(restored.sourceThumbnail, isNull);
     },
   );
 

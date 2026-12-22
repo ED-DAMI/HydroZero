@@ -28,7 +28,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('wave hero has a static reduced-motion presentation', (
+  testWidgets('transparent hero content remains usable with reduced motion', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -42,8 +42,37 @@ void main() {
     );
 
     expect(find.text('HydroZero'), findsOneWidget);
-    expect(find.byType(CustomPaint), findsWidgets);
+    expect(find.byType(HydroWaveHero), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('scan frame line moves and returns through the image preview', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HydroTheme.light(),
+        home: const Scaffold(
+          body: HydroScanningOverlay(
+            scanning: true,
+            child: SizedBox(width: 320, height: 240),
+          ),
+        ),
+      ),
+    );
+
+    final painterFinder = find.descendant(
+      of: find.byType(HydroScanningOverlay),
+      matching: find.byType(CustomPaint),
+    );
+    final initial = tester.widget<CustomPaint>(painterFinder).painter!;
+    await tester.pump(const Duration(seconds: 2));
+    final bottom = tester.widget<CustomPaint>(painterFinder).painter!;
+    expect(initial.shouldRepaint(bottom), isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    final returned = tester.widget<CustomPaint>(painterFinder).painter!;
+    expect(bottom.shouldRepaint(returned), isTrue);
     expect(tester.takeException(), isNull);
   });
 
