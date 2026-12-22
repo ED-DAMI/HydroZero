@@ -1,0 +1,7 @@
+{
+  "test_exact_match": 0.987,
+  "test_exact_match_seen_index": 0.9866071428571429,
+  "test_exact_match_unseen_index": 0.9884259259259259,
+  "n_seen": 1568,
+  "n_unseen": 432
+}

@@ -5,6 +5,17 @@ recadrer les chiffres, comparer les modèles et vérifier les lectures.
 
 ## Lancer l’application
 
+Depuis la racine du dépôt, démarrez l’API avant l’application mobile :
+
+```powershell
+uv sync
+uv run uvicorn app.api:app --host 0.0.0.0 --port 8000
+```
+
+Les mêmes commandes peuvent être lancées avec `make sync` puis `make api`.
+L’API expose les checkpoints disponibles dans `models/`; le dépôt fournit
+actuellement les deux modèles CRNN listés dans l’application.
+
 Depuis ce dossier :
 
 ```powershell

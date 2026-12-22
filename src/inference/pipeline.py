@@ -46,12 +46,13 @@ class MeterReadingPipeline:
                 raise ValueError(f"Configuration YAML invalide : {config}")
         else:
             options = config
-        reader = build_reader(options)
         default_weights = Path("models") / f"{options['model']['name']}.pt"
         weight_path = Path(weights) if weights is not None else default_weights
         if weights is not None and not weight_path.is_file() and not weight_path.is_dir():
             raise FileNotFoundError(f"Fichier de poids introuvable : {weight_path}")
-        if weight_path.is_file() or weight_path.is_dir():
+        checkpoint_loaded = weight_path.is_file() or weight_path.is_dir()
+        reader = build_reader(options, checkpoint_loaded=checkpoint_loaded)
+        if checkpoint_loaded:
             reader.load(weight_path)
         detection = options.get("detection")
         detector = None

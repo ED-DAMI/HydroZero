@@ -120,4 +120,3 @@ Même CPU pour tous, batch 1, après échauffement. Distinguer inférence seule 
 ## 12. Traçabilité à consigner pour chaque run
 
 Seed, résolution d'entrée, batch, versions (Python, PyTorch, bibliothèques), matériel, temps d'entraînement, nombre d'essais d'hyperparamètres (budget **comparable** entre modèles), empreinte de configuration.
-

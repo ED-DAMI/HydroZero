@@ -23,7 +23,7 @@ class EvalProtocol:
     """Paramètres d'évaluation communs à tous les modèles."""
 
     metrics: tuple[str, ...] = ("em", "acc_per_position", "cer", "invalid_rate")
-    digit_lengths: tuple[int, ...] = (5, 6)  
+    digit_lengths: tuple[int, ...] = (5, 6)
     n_bootstrap: int = 10_000
     alpha: float = 0.05
     seed: int = 42

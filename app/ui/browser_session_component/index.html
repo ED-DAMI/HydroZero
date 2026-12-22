@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>html,body{margin:0;padding:0;width:0;height:0;overflow:hidden}</style>
+  </head>
+  <body>
+    <script>
+      (() => {
+        const storageKey = "hydrozero-private-session-v1";
+        let sentValue = null;
+
+        function post(message) {
+          window.parent.postMessage({isStreamlitMessage: true, ...message}, "*");
+        }
+
+        function getOrCreateKey() {
+          let value = sessionStorage.getItem(storageKey);
+          if (!/^[0-9a-f]{32}$/.test(value || "")) {
+            const bytes = new Uint8Array(16);
+            crypto.getRandomValues(bytes);
+            value = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+            sessionStorage.setItem(storageKey, value);
+          }
+          return value;
+        }
+
+        window.addEventListener("message", event => {
+          if (event.data && event.data.type === "streamlit:render") {
+            const value = getOrCreateKey();
+            if (value !== sentValue) {
+              sentValue = value;
+              post({type: "streamlit:setComponentValue", value, dataType: "json"});
+            }
+            post({type: "streamlit:setFrameHeight", height: 0});
+          }
+        });
+
+        post({type: "streamlit:componentReady", apiVersion: 1});
+      })();
+    </script>
+  </body>
+</html>
