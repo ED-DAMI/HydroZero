@@ -20,7 +20,7 @@ models/cnn_*.pt
 models/cnn_*.yaml
 models/*.onnx
 *.egg-info/
-
+script.sh
 .env
 
 # Local verification captures include dataset crops and session-local scan exports.
