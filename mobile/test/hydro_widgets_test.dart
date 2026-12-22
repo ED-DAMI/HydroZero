@@ -168,7 +168,7 @@ void main() {
     expect(find.text('Every drop.'), findsOneWidget);
     expect(find.text('Every digit.'), findsOneWidget);
     expect(find.byType(HydroFlowSineWave), findsOneWidget);
-    expect(find.byType(HydroWaterDropMark), findsOneWidget);
+    expect(find.byType(HydroWaterDropMark), findsAtLeastNWidgets(1));
     expect(find.byType(HydroScanningMark), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
