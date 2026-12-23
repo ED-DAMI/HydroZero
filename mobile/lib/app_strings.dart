@@ -27,6 +27,10 @@ class AppStrings {
     'homeTitle': 'Every drop. Every digit.',
     'dailyAverage': 'Moyenne quotidienne',
     'monthlyTotal': 'Total mensuel',
+    'weeklyResults': 'Résultats · 7 jours',
+    'weeklyReviewed': 'Vérifiés · 7 jours',
+    'savedResultsCount': 'enregistrés',
+    'reviewedResultsCount': 'vérifiés',
     'notEnoughData': 'Données insuffisantes',
     'meterDataRequirement': 'Même compteur identifié requis.',
     'tapToScan': 'Toucher pour scanner',
@@ -174,6 +178,10 @@ class AppStrings {
     'homeTitle': 'Every drop. Every digit.',
     'dailyAverage': 'Daily Average',
     'monthlyTotal': 'Monthly Total',
+    'weeklyResults': 'Results · 7 days',
+    'weeklyReviewed': 'Reviewed · 7 days',
+    'savedResultsCount': 'saved',
+    'reviewedResultsCount': 'reviewed',
     'notEnoughData': 'Not enough data',
     'meterDataRequirement': 'One identified meter is required.',
     'tapToScan': 'Tap to scan',
@@ -320,6 +328,10 @@ class AppStrings {
   static String get homeTitle => _text('homeTitle');
   static String get dailyAverage => _text('dailyAverage');
   static String get monthlyTotal => _text('monthlyTotal');
+  static String get weeklyResults => _text('weeklyResults');
+  static String get weeklyReviewed => _text('weeklyReviewed');
+  static String get savedResultsCount => _text('savedResultsCount');
+  static String get reviewedResultsCount => _text('reviewedResultsCount');
   static String get notEnoughData => _text('notEnoughData');
   static String get meterDataRequirement => _text('meterDataRequirement');
   static String get tapToScan => _text('tapToScan');

@@ -14,6 +14,7 @@ import 'meter_crop_screen.dart';
 import 'hydro_motion.dart';
 import 'hydro_logo.dart';
 import 'hydro_theme.dart';
+import 'home_activity.dart';
 import 'models.dart';
 
 void main() {
@@ -1022,78 +1023,104 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
 
   Widget _buildHomePage() {
     final latest = _history.isEmpty ? null : _history.first;
-    return ListView(
-      key: const ValueKey('home-page'),
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
-      children: [
-        HydroWaveHero(
-          height: 260,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHomeHero(),
-              const SizedBox(height: 7),
-              _buildHomeScanAction(),
-            ],
-          ),
-        ),
-        if (_modelsError != null) ...[
-          const SizedBox(height: 8),
-          _glassCard(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Let the hero use some of the otherwise unused viewport height. This
+        // moves the scan orb, consumption cards, and latest reading together,
+        // while retaining a scrollable layout on shorter phones.
+        final heroHeight = (constraints.maxHeight * .4)
+            .clamp(280.0, 310.0)
+            .toDouble();
+        final weeklyResults = weeklyReadingActivity(
+          _history,
+          through: DateTime.now(),
+        );
+        final weeklyReviewed = weeklyReadingActivity(
+          _history,
+          through: DateTime.now(),
+          verifiedOnly: true,
+        );
+        return ListView(
+          key: const ValueKey('home-page'),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
+          children: [
+            HydroWaveHero(
+              height: heroHeight,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.cloud_off_outlined,
-                    color: HydroColors.oceanTeal,
-                    size: 19,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _modelsError!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: AppStrings.retry,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _loadModels,
-                    icon: const Icon(
-                      Icons.refresh_rounded,
-                      color: HydroColors.primaryBlue,
-                    ),
-                  ),
+                  _buildHomeHero(),
+                  const SizedBox(height: 7),
+                  _buildHomeScanAction(),
                 ],
               ),
             ),
-          ),
-        ],
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _consumptionCard(
-                icon: Icons.water_drop_outlined,
-                title: AppStrings.dailyAverage,
+            if (_modelsError != null) ...[
+              const SizedBox(height: 8),
+              _glassCard(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        color: HydroColors.oceanTeal,
+                        size: 19,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _modelsError!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: AppStrings.retry,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _loadModels,
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          color: HydroColors.primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _activityCard(
+                    icon: Icons.water_drop_outlined,
+                    title: AppStrings.weeklyResults,
+                    values: weeklyResults,
+                    countLabel: AppStrings.savedResultsCount,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _activityCard(
+                    icon: Icons.verified_outlined,
+                    title: AppStrings.weeklyReviewed,
+                    values: weeklyReviewed,
+                    countLabel: AppStrings.reviewedResultsCount,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _consumptionCard(
-                icon: Icons.calendar_month_outlined,
-                title: AppStrings.monthlyTotal,
-              ),
-            ),
+            const SizedBox(height: 12),
+            _buildLatestReadingCard(latest),
           ],
-        ),
-        const SizedBox(height: 12),
-        _buildLatestReadingCard(latest),
-      ],
+        );
+      },
     );
   }
 
@@ -1457,10 +1484,16 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     );
   }
 
-  Widget _consumptionCard({required IconData icon, required String title}) {
+  Widget _activityCard({
+    required IconData icon,
+    required String title,
+    required List<int> values,
+    required String countLabel,
+  }) {
+    final count = values.fold<int>(0, (sum, value) => sum + value);
     return Container(
-      constraints: const BoxConstraints(minHeight: 96),
-      padding: const EdgeInsets.all(12),
+      constraints: const BoxConstraints(minHeight: 102),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
       decoration: BoxDecoration(
         color: HydroColors.white.withValues(alpha: .88),
         borderRadius: BorderRadius.circular(21),
@@ -1486,31 +1519,55 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: HydroColors.inkMuted,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: .35,
+                    letterSpacing: .2,
+                    fontSize: 10,
                   ),
                 ),
               ),
-              Icon(icon, color: HydroColors.primaryBlue, size: 20),
+              Icon(icon, color: HydroColors.primaryBlue, size: 19),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            AppStrings.notEnoughData,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: HydroColors.deepNavy,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            AppStrings.meterDataRequirement,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontSize: 10),
+          const SizedBox(height: 5),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(
+                flex: 4,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$count',
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: HydroColors.deepNavy,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      countLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: HydroColors.inkMuted,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                flex: 6,
+                child: SizedBox(
+                  height: 39,
+                  child: HydroActivitySparkline(values: values),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1686,80 +1743,87 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Widget _buildScanPage() {
-    return ListView(
-      key: const ValueKey('scan-page'),
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
-      children: [
-        HydroWaveHero(
-          height: 80,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppStrings.scan,
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineMedium?.copyWith(fontSize: 31),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final idleLayout = _sentImage == null && !_isProcessing;
+        final extraGap = idleLayout
+            ? ((constraints.maxHeight - 554) / 3).clamp(0.0, 52.0).toDouble()
+            : 0.0;
+        return ListView(
+          key: const ValueKey('scan-page'),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
+          children: [
+            HydroWaveHero(
+              height: 90,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.scan,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.headlineMedium?.copyWith(fontSize: 31),
+                  ),
+                  const SizedBox(height: 5),
+                  HydroFlowSineWave(width: 146, height: 17),
+                ],
               ),
-              const SizedBox(height: 5),
-              HydroFlowSineWave(width: 146, height: 17),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        _scanPreview(),
-        const SizedBox(height: 8),
-        _selectedModelPill(),
-        const SizedBox(height: 8),
-        _scanControls(),
-        if (_isProcessing) ...[
-          const SizedBox(height: 8),
-          if (_isSendingRequest)
-            HydroDropLoader(label: AppStrings.sending)
-          else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(height: 16 + extraGap),
+            _scanPreview(height: 270),
+            SizedBox(height: 14 + extraGap),
+            _selectedModelPill(),
+            SizedBox(height: 14 + extraGap),
+            _scanControls(),
+            if (_isProcessing) ...[
+              const SizedBox(height: 8),
+              if (_isSendingRequest)
+                HydroDropLoader(label: AppStrings.sending)
+              else
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(_processingMessage)),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(_processingMessage)),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-        ],
-        if (_sentImage != null) ...[
-          const SizedBox(height: 10),
-          const SizedBox(height: 10),
-          if (_recognitionError != null) _buildRecognitionError(),
-          if (_isComparing)
-            _buildComparison()
-          else if (_results.isNotEmpty)
-            _buildPredictionCard(_results.first),
-          if (_isEditingCorrection) ...[
-            const SizedBox(height: 10),
-            _buildActualValueField(),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _saveCorrection,
-              icon: const Icon(Icons.save_outlined),
-              label: Text(AppStrings.saveCorrection),
-            ),
+            ],
+            if (_sentImage != null) ...[
+              const SizedBox(height: 10),
+              if (_recognitionError != null) _buildRecognitionError(),
+              if (_isComparing)
+                _buildComparison()
+              else if (_results.isNotEmpty)
+                _buildPredictionCard(_results.first),
+              if (_isEditingCorrection) ...[
+                const SizedBox(height: 10),
+                _buildActualValueField(),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _saveCorrection,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(AppStrings.saveCorrection),
+                ),
+              ],
+            ],
           ],
-        ],
-      ],
+        );
+      },
     );
   }
 
-  Widget _scanPreview() {
+  Widget _scanPreview({double height = 260}) {
     return Container(
-      height: 260,
+      height: height,
       decoration: BoxDecoration(
         color: HydroColors.white,
         borderRadius: BorderRadius.circular(27),
