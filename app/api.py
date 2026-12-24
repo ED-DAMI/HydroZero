@@ -51,9 +51,7 @@ EXPECTED_CHECKPOINT_SHA256 = {
     "cnn_multihead_strong_aspect_40ep": (
         "875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222"
     ),
-    "vit_multihead_5_6_s42": (
-        "98740e8d7fd3961edcacc428012c83f005bc795e5908021ce044ff79ef2160e6"
-    ),
+    "vit_multihead_5_6_s42": ("98740e8d7fd3961edcacc428012c83f005bc795e5908021ce044ff79ef2160e6"),
 }
 MODEL_FAMILIES = {
     "crnn_ctc_meilleur": "CRNN + CTC",
@@ -232,11 +230,14 @@ async def predict(
                 "digit_confidences": reading.position_scores,
                 "score_semantics": WALID_SCORE_SEMANTICS,
                 "model_output": reading.as_metadata(),
+                "inference_mode": "model_native",
             }
 
         pipeline = _pipeline_for(model)
         started_at = time.perf_counter()
-        reading = pipeline.read(rgb_image)
+        reading = pipeline.read(
+            rgb_image, optimize_v4=(model == "cnn_multihead_strong_aspect_40ep")
+        )
         duration_ms = (time.perf_counter() - started_at) * 1000
     except HTTPException:
         raise
@@ -259,4 +260,9 @@ async def predict(
         "model_name": display_name,
         "digit_confidences": reading.digit_confidences,
         "score_semantics": SCORE_SEMANTICS,
+        "inference_mode": (
+            "v4_horizontal_flip_tta_mean_logits"
+            if model == "cnn_multihead_strong_aspect_40ep"
+            else "model_native"
+        ),
     }

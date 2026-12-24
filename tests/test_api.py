@@ -45,9 +45,11 @@ def test_health_and_models_match_mobile_contract():
 
 def test_predict_accepts_mobile_multipart_and_returns_metadata(monkeypatch):
     seen_model_ids = []
+    seen_optimize_flags = []
 
     class FakePipeline:
-        def read(self, image):
+        def read(self, image, *, optimize_v4=False):
+            seen_optimize_flags.append(optimize_v4)
             assert image.shape == (32, 64, 3)
             return Reading("00123", [0.8] * 5, 0.8)
 
@@ -71,7 +73,30 @@ def test_predict_accepts_mobile_multipart_and_returns_metadata(monkeypatch):
     assert result["model_name"] == "CRNN CTC 56"
     assert result["digit_confidences"] == [0.8] * 5
     assert "not a probability of correctness" in result["score_semantics"]
+    assert result["inference_mode"] == "model_native"
     assert seen_model_ids == ["crnn_ctc_56"]
+    assert seen_optimize_flags == [False]
+
+
+def test_v4_predict_reports_horizontal_flip_tta(monkeypatch):
+    seen_optimize_flags = []
+
+    class FakePipeline:
+        def read(self, image, *, optimize_v4=False):
+            seen_optimize_flags.append(optimize_v4)
+            return Reading("00123", [0.8] * 5, 0.8)
+
+    monkeypatch.setattr(api, "_pipeline_for", lambda _model_id: FakePipeline())
+    response = client.post(
+        "/predict",
+        data={"model": "cnn_multihead_strong_aspect_40ep"},
+        files={"file": ("meter.jpg", _encoded_image(), "image/jpeg")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["text"] == "00123"
+    assert response.json()["inference_mode"] == "v4_horizontal_flip_tta_mean_logits"
+    assert seen_optimize_flags == [True]
 
 
 def test_predict_rejects_empty_or_non_image_uploads():
