@@ -78,7 +78,7 @@ def test_predict_accepts_mobile_multipart_and_returns_metadata(monkeypatch):
     assert seen_optimize_flags == [False]
 
 
-def test_v4_predict_reports_horizontal_flip_tta(monkeypatch):
+def test_v4_predict_reports_horizontal_translation_tta(monkeypatch):
     seen_optimize_flags = []
 
     class FakePipeline:
@@ -95,7 +95,7 @@ def test_v4_predict_reports_horizontal_flip_tta(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["text"] == "00123"
-    assert response.json()["inference_mode"] == "v4_horizontal_flip_tta_mean_logits"
+    assert response.json()["inference_mode"] == "v4_horizontal_translation_tta_pm1px_mean_logits"
     assert seen_optimize_flags == [True]
 
 

@@ -1,5 +1,33 @@
 # HydroZero API multi-model integration
 
+> **Current main-based delivery update (2026-12-24):** This branch is based on
+> `origin/main` at `e0ef0f9e4a1e0b0eb9336626793d615349c6db00`. The verified
+> catalog now contains five variants: `cnn_multihead_strong_aspect_40ep`,
+> `crnn_ctc_56`, `crnn_ctc_meilleur`, `wheel_cnn`, and
+> `vit_multihead_5_6_s42`. The initial inventory and catalog snapshot below
+> records an earlier integration stage; this update is authoritative for the
+> current branch.
+>
+> The V4 checkpoint is unchanged (SHA-256
+> `875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`). V4
+> TTA runs the frozen OpenCV RGB resize to 48 x 160, then evaluates the
+> original view and horizontal translations of -1 px and +1 px with
+> `BORDER_REFLECT_101`; it averages the three logits. No horizontal flip is
+> performed. The API mode label is
+> `v4_horizontal_translation_tta_pm1px_mean_logits`, correcting the former
+> misleading `horizontal_flip_tta_mean_logits` label without changing the
+> algorithm.
+>
+> The recorded 1,680-row validation comparison is separate from the
+> historical V4 report: baseline V4 was 79.88% exact match, 94.87% digit
+> accuracy, 5.06% Levenshtein CER, and 86.31% final-position accuracy; the
+> selected translation-TTA run was 80.8333%, 95.0952%, 4.8214%, and 86.7857%,
+> respectively (42 corrected readings, 26 newly incorrect, 16 net additional
+> exact matches). This validation-selected setting is not an official test
+> result. The recorded 93.50% test exact match and 98.58% test digit accuracy
+> remain historical V4 metrics; the official test set was not used for TTA.
+> Scores remain uncalibrated outputs.
+
 ## Status and scope
 
 This local integration branch is based on `origin/develop` at

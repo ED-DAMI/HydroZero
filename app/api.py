@@ -261,7 +261,7 @@ async def predict(
         "digit_confidences": reading.digit_confidences,
         "score_semantics": SCORE_SEMANTICS,
         "inference_mode": (
-            "v4_horizontal_flip_tta_mean_logits"
+            "v4_horizontal_translation_tta_pm1px_mean_logits"
             if model == "cnn_multihead_strong_aspect_40ep"
             else "model_native"
         ),
