@@ -322,3 +322,19 @@ Difficulty analysis reads Asmae's `notebooks/data/tags.csv` from branch commit
 matched all 1,680 filenames with exact label equality. It leaves 1,580 blank `half_digit`
 annotations unknown; those rows are excluded from both positive and negative subgroup
 metrics. The annotations themselves were not copied or modified.
+
+## Historical artifact hash discrepancies
+
+The pinned hashes in `experiments/cnn_multihead_v4/evaluation_manifest.json` are preserved as recorded. A read-only SHA-256 audit on 2026-12-24 found these tracked files do not match their historical pins:
+
+| File | Manifest SHA-256 | Current SHA-256 |
+| --- | --- | --- |
+| `architecture_cnn.mmd` | `6222995e22a3e625a6d1bb2789cfd1112b8ede43deb10cf342ebf9646933536e` | `a1aa68a44294f870cbc0f704c8d060de38f3928e1dcef8b427d2cca9998e92b7` |
+| `architecture_cnn_fr.mmd` | `f2f122880c116106b2fc545bd056c995623012d68172d16f8472c391ac150ae1` | `777a93b704f94480167889189347866255392dd4f862a8cc06042af65771037f` |
+| `experiment_summary.csv` | `7f11488bb352180a77992d4daa91935e36f13f1dbd2a17183c6b0b70c941333e` | `db8e02b1438f257832f1ffbd88e2339d206d070b6de0acd9bdcfcdc7d074772b` |
+| `predictions_validation.csv` | `e021cf010c92eba8fcc73e0f971cdb6071085217d812a319be3775f242b2b1e0` | `679af883bf736dcc66ec0ccf95177987587cb076bca5507177befa1437f437a2` |
+| `publication_figures.py` | `28d95a1a56c7366bea49d12a9711df84fcd496169fce8e6b07390866bbb67b87` | `9481bae4eb1691792471c5db4ee004e81bb87eb65c8e40738ff3c79161a56a58` |
+| `README.md` | `25f12cc3a54c8da7f7cac030efb3c9c3b39cf24bf9743b319b65bdf9e42e6212` | `c24cfff517a1a4c2e32d325d1904a97f9f32c496dd044aeed4d4b25f65c87a68` |
+| `reproduce_validation.py` | `e9fa0ceffbc30cd1dab6e17c5e87314c187b6831de1da22a9fa7d12b1081df5e` | `dd6d7d0191ac49cea91ba553c5adfe45ef281cb852755c6443a744db83821187` |
+
+The frozen V4 checkpoint and locked validation split hashes matched their manifest values in the same audit. The existing artifact-integrity tests remain unchanged and fail on the first observed mismatches (`architecture_cnn.mmd` and `reproduce_validation.py`); do not update expected pins or regenerate scientific outputs without the original provenance. These failures are disclosed rather than treated as a fresh reproduction or silently repaired.
