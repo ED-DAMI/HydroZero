@@ -815,9 +815,16 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final compactHeader = MediaQuery.sizeOf(context).width < 390;
+    final homeWaterOffset = (MediaQuery.sizeOf(context).height * .08)
+        .clamp(48.0, 72.0)
+        .toDouble();
     return Stack(
       children: [
-        const Positioned.fill(child: HydroCrystalBackdrop()),
+        Positioned.fill(
+          child: HydroCrystalBackdrop(
+            ribbonVerticalOffset: _selectedTab == 0 ? homeWaterOffset : 0,
+          ),
+        ),
         Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
@@ -1028,9 +1035,12 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
         // Let the hero use some of the otherwise unused viewport height. This
         // moves the scan orb, consumption cards, and latest reading together,
         // while retaining a scrollable layout on shorter phones.
-        final heroHeight = (constraints.maxHeight * .4)
-            .clamp(280.0, 310.0)
+        final compositionShift = (constraints.maxHeight * .1)
+            .clamp(48.0, 72.0)
             .toDouble();
+        final heroHeight =
+            (constraints.maxHeight * .4).clamp(280.0, 310.0).toDouble() +
+            compositionShift;
         final weeklyResults = weeklyReadingActivity(
           _history,
           through: DateTime.now(),
@@ -1051,7 +1061,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildHomeHero(),
-                  const SizedBox(height: 7),
+                  SizedBox(height: compositionShift),
                   _buildHomeScanAction(),
                 ],
               ),
@@ -1213,7 +1223,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
   }
 
   Widget _arenaSelectedImage(PredictionResult? result) {
-    final previewBytes = _sourceImageBytes ?? _sentImage;
+    final previewBytes = _sentImage ?? _sourceImageBytes;
     final imageWidth = previewBytes == null ? 76.0 : 112.0;
     final imageHeight = previewBytes == null ? 70.0 : 105.0;
     return Container(
@@ -2754,7 +2764,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                     child: ColoredBox(
                       color: HydroColors.crystalAqua.withValues(alpha: .38),
                       child: Image.memory(
-                        _sourceImageBytes ?? _sentImage!,
+                        _sentImage ?? _sourceImageBytes!,
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) => const Center(
                           child: Icon(Icons.broken_image_outlined),
@@ -3307,7 +3317,7 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
     double height = 66,
   }) {
     try {
-      final bytes = base64Decode(entry.sourceThumbnail ?? entry.thumbnail);
+      final bytes = base64Decode(entry.thumbnail);
       return Image.memory(
         bytes,
         width: width,

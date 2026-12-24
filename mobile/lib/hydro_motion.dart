@@ -176,7 +176,9 @@ class _ScanRipplePainter extends CustomPainter {
 /// A shared, full-screen Crystal Water backdrop. Only the transparent water
 /// artwork and small droplets move; application controls remain native widgets.
 class HydroCrystalBackdrop extends StatefulWidget {
-  const HydroCrystalBackdrop({super.key});
+  const HydroCrystalBackdrop({this.ribbonVerticalOffset = 0, super.key});
+
+  final double ribbonVerticalOffset;
 
   @override
   State<HydroCrystalBackdrop> createState() => _HydroCrystalBackdropState();
@@ -274,7 +276,7 @@ class _HydroCrystalBackdropState extends State<HydroCrystalBackdrop>
                     final phase = _reducedMotion ? 0.5 : _controller.value;
                     return Positioned(
                       left: (width - ribbonWidth) / 2 + (phase - .5) * 25,
-                      top: height * .27,
+                      top: height * .27 + widget.ribbonVerticalOffset,
                       child: Opacity(opacity: .78, child: ribbon),
                     );
                   },
