@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app_strings.dart';
 import 'package:mobile/hydro_motion.dart';
 import 'package:mobile/hydro_logo.dart';
 import 'package:mobile/hydro_theme.dart';
 import 'package:mobile/main.dart';
+import 'package:mobile/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -171,6 +173,52 @@ void main() {
     expect(find.byType(HydroWaterDropMark), findsAtLeastNWidgets(1));
     expect(find.byType(HydroScanningMark), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('History keeps the complete inference duration visible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    AppStrings.setLanguage('en');
+    final entry = HistoryEntry(
+      id: 'duration-layout-regression',
+      createdAt: DateTime(2026, 12, 24, 15, 39),
+      thumbnail: '',
+      prediction: const PredictionResult(
+        text: '00029',
+        confidence: null,
+        durationMs: 732,
+        model: ModelOption(id: 'crnn_ctc_56', name: 'CRNN CTC 56'),
+      ),
+      actualValue: '',
+    );
+    SharedPreferences.setMockInitialValues({
+      'api_address': 'not-a-valid-api-address',
+      'language_code': 'en',
+      'reading_history': encodeHistory([entry]),
+    });
+
+    await tester.pumpWidget(const MeterReviewApp());
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.tap(find.text('History').last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final duration = find.text('732 ms');
+    await tester.ensureVisible(duration);
+    await tester.pump();
+    expect(duration, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(duration).didExceedMaxLines,
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

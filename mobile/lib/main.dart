@@ -3271,30 +3271,33 @@ class _MeterReviewPageState extends State<MeterReviewPage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
                       children: [
-                        Text(
-                          timeLabel,
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        if (durationLabel != null) ...[
-                          const SizedBox(width: 7),
-                          const Icon(
-                            Icons.timer_outlined,
-                            size: 13,
-                            color: HydroColors.oceanTeal,
-                          ),
-                          const SizedBox(width: 2),
-                          Flexible(
-                            child: Text(
-                              durationLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              timeLabel,
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
-                          ),
-                        ],
-                        const Spacer(),
+                            if (durationLabel != null) ...[
+                              const SizedBox(width: 7),
+                              const Icon(
+                                Icons.timer_outlined,
+                                size: 13,
+                                color: HydroColors.oceanTeal,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                durationLabel,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ],
+                          ],
+                        ),
                         _statusPill(
                           status,
                           positive: entry.isVerified && entry.isCorrect,
