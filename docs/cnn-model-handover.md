@@ -2,14 +2,16 @@
 
 ## Frozen model identity
 
-The frozen five-digit reader is a CNN multi-head model with a ResNet18 backbone. It has
-five 10-class digit heads and expects a cropped display image resized to 48 × 160 pixels
-(height × width). It does not detect or crop a complete water meter.
+The scientific display name is **CNN Multi-head ResNet18 (V4)**. V4 is an internal
+experiment version, not a new standardized CNN architecture. “Aspect-Preserving” refers
+to the later input-geometry improvement. The frozen reader has a ResNet18 backbone and
+five independent 10-class digit heads; it expects a cropped display image resized to
+48 × 160 pixels (height × width). It does not detect or crop a complete water meter.
 
 | Item | Verified value |
 | --- | --- |
 | Checkpoint filename | `cnn_multihead_strong_aspect_40ep.pt` |
-| Local path | `models/cnn_multihead_strong_aspect_40ep.pt` |
+| Repository path | `models/cnn_multihead_strong_aspect_40ep.pt` |
 | File size | 44,897,987 bytes (about 42.82 MiB) |
 | Matching configuration | `configs/cnn_multihead_strong_aspect_40ep.yaml` |
 | Configuration input size | `[48, 160]` |
@@ -23,9 +25,11 @@ five 10-class digit heads and expects a cropped display image resized to 48 × 1
 The SHA-256 and size were checked against the local file on 2026-12-19. The checkpoint's
 embedded configuration reports the same ResNet18, five digits, ten classes, and 48 x 160
 input. The embedded validation exact match is `0.7988095238`; the stored `epoch: 36` is
-zero-based, so the selected human-facing epoch is 37. The configuration file is tracked in
-Git. The `.pt` checkpoint is intentionally excluded by `.gitignore` and must be distributed
-as a model artifact.
+zero-based, so the selected human-facing epoch is 37. The canonical configuration is
+tracked in Git. The exact frozen `.pt` file was published on the feature branch in commit
+[`b8bd8a4`](https://github.com/ED-DAMI/HydroZero/commit/b8bd8a478e50fb31bf1824e2c7f17e2f5bba93f9)
+and merged into `develop` by PR #47 on 2026-12-19. Its SHA-256 was verified before
+staging and the file was not modified.
 
 ### Runtime requirements
 
@@ -48,26 +52,29 @@ stronger reader and aspect-preserving run (`80a0e43`, `b0b4079`), CNN checkpoint
 (`7aa05e5`), and checkpoint-aware inference/API work (`0c98e47`). Its source, configs,
 tests, and report are tracked on `develop`.
 - PR [#45](https://github.com/ED-DAMI/HydroZero/pull/45), merged as `e0c32b1`, added the
-README and presentation/demo materials. It does not contain the ignored `.pt` checkpoint.
+README and presentation/demo materials. It does not contain the frozen checkpoint.
 - PR [#46](https://github.com/ED-DAMI/HydroZero/pull/46), merged as `67e6c27`, added UI
-review assets. It does not contain the ignored `.pt` checkpoint.
-- The local remote-tracking ref `origin/israe-model-strength` still points to `fc54456`,
-  but a direct `git ls-remote` check found no current remote branch with that name. The
-  stale local tip is already contained in `develop`, which is one commit ahead of it. The
-  current Clear Water feature branch is `feat/israe-clear-water-overview`, with an open
-  draft PR [#47](https://github.com/ED-DAMI/HydroZero/pull/47). Its Smart Scan, lab, and
-  handover additions are available on that branch but have not yet merged to `develop`.
+review assets. It does not contain the frozen checkpoint.
+- The remote branch `israe-model-strength` remains at `fc54456`; at the latest fetch it is
+  an ancestor of `develop`, which is 14 commits ahead. Its existing contribution is already
+  contained in `develop`. The Clear Water feature branch was
+  `feat/israe-clear-water-overview`; PR
+  [#47](https://github.com/ED-DAMI/HydroZero/pull/47) was merged on 2026-12-19 as
+  `143a702`. The remote feature branch was subsequently deleted. Its Smart Scan, lab, and
+  handover additions are now part of `develop`.
 
-Git has no object for `models/cnn_multihead_strong_aspect_40ep.pt` in the inspected local
-and remote refs. Team members can fetch the source and tests, but they still need the
-verified checkpoint artifact through approved shared storage.
+The checkpoint is available as an ordinary Git blob on `develop`; team members with
+repository read access can retrieve it from the default project history. The repository's
+existing CRNN checkpoints are also ordinary Git blobs, and this 44,897,987-byte file is
+below GitHub's 50 MiB warning threshold. The repository does not currently use Git LFS for
+model files.
 
 ### Direct GitHub source paths
 
-These links identify the actual source and tests available to teammates; they do not include
-the ignored checkpoint file.
+These links identify the actual source, tests, report, and published checkpoint available
+to teammates.
 
-**Already merged into `develop`:**
+**Available on `develop` (including the changes merged by PR #47):**
 
 - [CNN multi-head ResNet18 architecture](https://github.com/ED-DAMI/HydroZero/blob/develop/src/models/cnn_multihead.py)
 - [Model factory and checkpoint loading](https://github.com/ED-DAMI/HydroZero/blob/develop/src/models/factory.py)
@@ -77,54 +84,58 @@ the ignored checkpoint file.
 - [CNN architecture tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_cnn_multihead.py)
 - [Inference pipeline tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_inference_pipeline.py)
 - [Verified CNN experiment report](https://github.com/ED-DAMI/HydroZero/blob/develop/docs/cnn-multihead-aspect-ratio-results.md)
+- [Frozen epoch-37 checkpoint](https://github.com/ED-DAMI/HydroZero/blob/develop/models/cnn_multihead_strong_aspect_40ep.pt)
+- [This handover guide](https://github.com/ED-DAMI/HydroZero/blob/develop/docs/cnn-model-handover.md)
+- [Smart Scan tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_smart_scan.py)
+- [Laboratory model tests](https://github.com/ED-DAMI/HydroZero/blob/develop/tests/test_laboratory_models.py)
+- [Clear Water frontend sources](https://github.com/ED-DAMI/HydroZero/tree/develop/app/ui)
 
-**Available on draft PR #47, not yet on `develop`:**
+PR #47 is merged; its merge commit is `143a702`. These source links use `develop`, which
+now contains the checkpoint and related feature work.
 
-- [This handover guide](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/docs/cnn-model-handover.md)
-- [Smart Scan tests](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/tests/test_smart_scan.py)
-- [Laboratory model tests](https://github.com/ED-DAMI/HydroZero/blob/feat/israe-clear-water-overview/tests/test_laboratory_models.py)
-- [Clear Water frontend sources](https://github.com/ED-DAMI/HydroZero/tree/feat/israe-clear-water-overview/app/ui)
+## Reproduced scientific package
 
-The feature branch and PR #47 were verified open as a draft, targeting `develop`. The PR
-head is the authoritative current revision; this document intentionally does not hard-code
-a branch-tip hash that becomes stale when the handover is updated.
-## Team distribution status
+The dedicated contribution branch contains the validation-only reproduction and its
+derived scientific figures in [`experiments/cnn_multihead_v4`](../experiments/cnn_multihead_v4/README.md).
+The report distinguishes the reproduced 1,680-image validation results from the historical
+2,000-image official-test results. The package includes the generation source, metrics,
+manifest, English/French Clear Water and print variants, and no dataset images or duplicate
+checkpoint. Its architecture figure uses the scientific display name above; “V4” remains
+an internal experiment identifier.
 
-The connected Google Drive search found no current result for the exact checkpoint name,
-the aspect-ratio checkpoint stem, or the historical `HydroZero-runs` folder name. An older
-Colab transcript records a copy to
-`/content/drive/MyDrive/HydroZero-runs/cnn_multihead_strong_aspect_40ep.pt`, but that is
-historical evidence only: the file and team permissions could not be verified in the
-currently accessible Drive. Do not treat the historical path as a confirmed team download
-location.
-
-To share the verified artifact, an owner with access to the team's approved Drive should:
-
-1. Create or use the team-restricted `HydroZero-runs` folder.
-2. Upload `models/cnn_multihead_strong_aspect_40ep.pt` without renaming it.
-3. Share the file or folder with the project team using the team's normal restricted access.
-4. Verify that a teammate can open/download the file, then send the Drive link and record it
-   in the team artifact index. Do not enable public link access unless the team explicitly
-   approves it.
-5. Have each recipient compare the SHA-256 below before loading the file.
-
-PowerShell verification after downloading:
+To regenerate figures without rerunning validation inference, from the project root run:
 
 ```powershell
-New-Item -ItemType Directory -Force models | Out-Null
-Copy-Item "<downloaded-file>" "models\cnn_multihead_strong_aspect_40ep.pt"
+& .\.venv-clean\Scripts\python.exe experiments\cnn_multihead_v4\publication_figures.py
+```
+
+## Team distribution status
+
+A connected Google Drive search found no current result for this checkpoint name, its
+aspect-ratio stem, or the historical `HydroZero-runs` folder. An older Colab transcript
+mentions a Drive copy, but the file and team permissions could not be verified there.
+The verified distribution location is now `develop`, following the merge of PR #47.
+
+A teammate with repository read access can retrieve only the checkpoint without merging:
+
+```powershell
+git fetch origin develop
+git checkout origin/develop -- models/cnn_multihead_strong_aspect_40ep.pt
 (Get-FileHash "models\cnn_multihead_strong_aspect_40ep.pt" -Algorithm SHA256).Hash
 ```
 
-Expected hash:
+Expected SHA-256:
 
 ```text
 875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222
 ```
 
-The checkpoint is about 43 MiB and is not committed to Git or attached to this branch's
-pull request. The repository's trained-weight ignore rule is intentional; do not use
-`git add -f` to bypass it.
+The file is 44,897,987 bytes and is stored as an ordinary Git blob, consistent with the
+repository's existing CRNN checkpoint convention. The project does not use Git LFS. The
+broad ignore rule for `models/cnn_*.pt` remains; `.gitignore` has one narrow exception for
+this exact frozen file. No intermediate CNN checkpoints were added. If the team prefers
+Drive storage later, an authorized owner can upload this same verified file and separately
+confirm teammate access.
 
 ## Input and preprocessing
 
@@ -234,6 +245,10 @@ Relevant tracked implementation and test sources include:
   `tests/test_app_model_config.py`, `tests/test_inference_pipeline.py`,
   `tests/test_inference_api.py`, `tests/test_smart_scan.py`, and
   `tests/test_laboratory_models.py`.
+- Dedicated contribution checks on `feat/israe-cnn-multihead`:
+  `tests/test_cnn_multihead_frozen_checkpoint.py` loads the pinned checkpoint and checks
+  its five-head output; `tests/test_cnn_multihead_v4_artifacts.py` verifies the reproduced
+  validation CSV, leading zeroes, validation-only scope, and generated-artifact hashes.
 - Dataset split verification: `tests/test_splits.py` and `src/data/splits.py`.
 - Experiment reports: `docs/cnn-multihead-strong.md` and
   `docs/cnn-multihead-aspect-ratio-results.md`.
@@ -255,6 +270,10 @@ validation metrics are documented in `docs/cnn-multihead-aspect-ratio-results.md
 93.50% official test exact match and 98.58% official test digit accuracy were obtained in
 Colab and were **not rerun locally** for this handover.
 
+After adding the two dedicated checks, the full `.venv-clean` regression suite passed:
+198 tests. Focused Ruff, Python compilation, `uv pip check` (181 packages), and
+`uv lock --check` also passed on this branch.
+
 The older `artifacts/clear-water-phase1/capture_and_check.py` is a Phase 1 capture script,
 not a current browser regression suite. It hardcodes a Chrome installation path, writes
 screenshots beside itself, and expects some routes to remain Phase 1 placeholders. Moving
@@ -269,10 +288,11 @@ existing screenshots remain historical Phase 1 review artifacts.
 | Matching YAML configuration | Tracked in Git and present on `develop` |
 | Training, architecture, preprocessing, evaluation source | Tracked in Git and present on `develop` |
 | Automated model and inference tests | Tracked in Git and present on `develop` |
-| Frozen 40-epoch checkpoint | Present locally; ignored by Git; shared Drive location/team permission not verified |
+| Frozen 40-epoch checkpoint | Tracked on `develop` via merged PR #47; remote blob SHA-256 verified |
 | Older generic `models/cnn_multihead.pt` | Present locally and ignored; epoch 3 / 32 x 160; not the frozen model |
 | Legacy `models/cnn_multihead_strong_aspect_40ep.yaml` copy | Present locally and ignored; differs from the canonical tracked YAML; do not use as the handover config |
-| Full V4 validation prediction CSV | Not found locally or in connected Drive; do not recreate as part of this handover |
+| Original V4 Colab validation prediction CSV | Not found locally or in connected Drive; it remains unavailable |
+| Reproduced V4 validation predictions | Newly generated on the dedicated CNN contribution branch at `experiments/cnn_multihead_v4/predictions_validation.csv`; this is not the missing original Colab export |
 | Raw logs for the exact V1/V2/V3 chart runs | Unavailable; the 34.40%, 47.20%, and 64.11% summaries remain in the experiment report from supplied outputs |
 | Earlier local TensorBoard runs | Ignored under `experiments/`; a different 15-epoch run peaks at 34.17% in epoch 12, and another at 33.75% in epoch 15; these do not reproduce the chart V1 run |
 | Older validation predictions | Ignored CSVs for `cnn_multihead`, `cnn_lr1e3`, and `cnn_lr3e4` exist locally; they are not V4 artifacts |
@@ -281,3 +301,40 @@ existing screenshots remain historical Phase 1 review artifacts.
 
 Do not retrain the frozen model, alter the split files, or rerun/tune on the official test
 split to recreate missing artifacts.
+
+## Dedicated CNN contribution branch
+
+The model-specific scientific record and a new reproducibility evaluation are organized in
+[`experiments/cnn_multihead_v4/`](https://github.com/ED-DAMI/HydroZero/tree/feat/israe-cnn-multihead/experiments/cnn_multihead_v4)
+on the dedicated branch `feat/israe-cnn-multihead`. The directory includes the validation
+predictions with raw and postprocessed readings, per-digit softmax scores, metrics, a
+manifest with source hashes, the historical experiment summary, and figures derived from
+the recorded results or the reproduced validation run. It does not duplicate the checkpoint
+or annotation CSV.
+
+The reproduced CPU validation metrics are 79.88095% exact match, 94.86905% digit accuracy,
+5.05952% CER, and 86.30952% fifth-digit accuracy on all 1,680 validation images. These
+round to the historical recorded results. The official test score remains the previously
+recorded Colab result and was not re-evaluated.
+
+Difficulty analysis reads Asmae's `notebooks/data/tags.csv` from branch commit
+`87ff44ec646f0b61ba38bfc90a695c83f6526d0c` as a pinned Git object. The validation join
+matched all 1,680 filenames with exact label equality. It leaves 1,580 blank `half_digit`
+annotations unknown; those rows are excluded from both positive and negative subgroup
+metrics. The annotations themselves were not copied or modified.
+
+## Historical artifact hash discrepancies
+
+The pinned hashes in `experiments/cnn_multihead_v4/evaluation_manifest.json` are preserved as recorded. A read-only SHA-256 audit on 2026-12-24 found these tracked files do not match their historical pins:
+
+| File | Manifest SHA-256 | Current SHA-256 |
+| --- | --- | --- |
+| `architecture_cnn.mmd` | `6222995e22a3e625a6d1bb2789cfd1112b8ede43deb10cf342ebf9646933536e` | `a1aa68a44294f870cbc0f704c8d060de38f3928e1dcef8b427d2cca9998e92b7` |
+| `architecture_cnn_fr.mmd` | `f2f122880c116106b2fc545bd056c995623012d68172d16f8472c391ac150ae1` | `777a93b704f94480167889189347866255392dd4f862a8cc06042af65771037f` |
+| `experiment_summary.csv` | `7f11488bb352180a77992d4daa91935e36f13f1dbd2a17183c6b0b70c941333e` | `db8e02b1438f257832f1ffbd88e2339d206d070b6de0acd9bdcfcdc7d074772b` |
+| `predictions_validation.csv` | `e021cf010c92eba8fcc73e0f971cdb6071085217d812a319be3775f242b2b1e0` | `679af883bf736dcc66ec0ccf95177987587cb076bca5507177befa1437f437a2` |
+| `publication_figures.py` | `28d95a1a56c7366bea49d12a9711df84fcd496169fce8e6b07390866bbb67b87` | `9481bae4eb1691792471c5db4ee004e81bb87eb65c8e40738ff3c79161a56a58` |
+| `README.md` | `25f12cc3a54c8da7f7cac030efb3c9c3b39cf24bf9743b319b65bdf9e42e6212` | `c24cfff517a1a4c2e32d325d1904a97f9f32c496dd044aeed4d4b25f65c87a68` |
+| `reproduce_validation.py` | `e9fa0ceffbc30cd1dab6e17c5e87314c187b6831de1da22a9fa7d12b1081df5e` | `dd6d7d0191ac49cea91ba553c5adfe45ef281cb852755c6443a744db83821187` |
+
+The frozen V4 checkpoint and locked validation split hashes matched their manifest values in the same audit. The existing artifact-integrity tests remain unchanged and fail on the first observed mismatches (`architecture_cnn.mmd` and `reproduce_validation.py`); do not update expected pins or regenerate scientific outputs without the original provenance. These failures are disclosed rather than treated as a fresh reproduction or silently repaired.

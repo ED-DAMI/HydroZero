@@ -1,0 +1,45 @@
+```mermaid
+flowchart LR
+  crop["Five-digit RGB crop<br/>RGB · H×W×3"]
+  prep["Resize + scale + normalize<br/>3×48×160 · /255 · ImageNet mean/std"]
+  stem["Conv stem + max-pool<br/>[64, 24, 80] → [64, 12, 40] (C×H×W)"]
+  l1["ResNet18 layer 1<br/>[64, 12, 40] (C×H×W)"]
+  l2["ResNet18 layer 2<br/>[128, 6, 20] (C×H×W)"]
+  l3["ResNet18 layer 3<br/>[256, 3, 10] (C×H×W)"]
+  l4["ResNet18 layer 4<br/>[512, 2, 5] (C×H×W)"]
+  pool["Adaptive average pooling<br/>[512, 1, 5] (C×1×5)"]
+  split["Split across width<br/>[B,5,512]"]
+  v1["Position 1 vector<br/>[B,512]"]
+  h1["Independent linear head 1<br/>512 → 10 logits [B,10]"]
+  v2["Position 2 vector<br/>[B,512]"]
+  h2["Independent linear head 2<br/>512 → 10 logits [B,10]"]
+  v3["Position 3 vector<br/>[B,512]"]
+  h3["Independent linear head 3<br/>512 → 10 logits [B,10]"]
+  v4["Position 4 vector<br/>[B,512]"]
+  h4["Independent linear head 4<br/>512 → 10 logits [B,10]"]
+  v5["Position 5 vector<br/>[B,512]"]
+  h5["Independent linear head 5<br/>512 → 10 logits [B,10]"]
+  stacked["Stacked logits [B,5,10]"]
+  digits["Softmax + argmax per head<br/>five digit decisions [B,5]"]
+  concat["Concatenate 5 predicted digits"]
+  formatted["Five-character string; preserve leading zeros"]
+  rollover["Rollover consistency postprocessing"]
+  final["Final formatted reading"]
+  crop --> prep --> stem --> l1 --> l2 --> l3 --> l4 --> pool --> split
+  split --> v1
+  v1 --> h1
+  split --> v2
+  v2 --> h2
+  split --> v3
+  v3 --> h3
+  split --> v4
+  v4 --> h4
+  split --> v5
+  v5 --> h5
+  h1 --> stacked
+  h2 --> stacked
+  h3 --> stacked
+  h4 --> stacked
+  h5 --> stacked
+  stacked --> digits --> concat --> formatted --> rollover --> final
+``

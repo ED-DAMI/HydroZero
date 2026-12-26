@@ -1,0 +1,542 @@
+{
+  "evaluation_kind": "newly reproduced validation evaluation",
+  "split": "validation",
+  "n_images": 1680,
+  "n_digit_positions": 8400,
+  "postprocessed": {
+    "exact_match": 0.7988095238095239,
+    "digit_accuracy": 0.9486904761904762,
+    "cer": 0.050595238095238096,
+    "per_position_accuracy": [
+      0.9863095238095239,
+      0.9648809523809524,
+      0.9761904761904762,
+      0.9529761904761904,
+      0.8630952380952381
+    ],
+    "final_digit_accuracy": 0.8630952380952381,
+    "off_by_one": 0.04642857142857143,
+    "invalid_format_rate": 0.0
+  },
+  "raw_argmax": {
+    "exact_match": 0.7988095238095239,
+    "digit_accuracy": 0.9486904761904762,
+    "cer": 0.050595238095238096,
+    "per_position_accuracy": [
+      0.9863095238095239,
+      0.9648809523809524,
+      0.9761904761904762,
+      0.9529761904761904,
+      0.8630952380952381
+    ]
+  },
+  "rollover_postprocessing_changed_rows": 0,
+  "difficulty": {
+    "blur": {
+      "tagged_positive": {
+        "n": 175,
+        "exact_match": 0.6914285714285714,
+        "digit_accuracy": 0.9177142857142857,
+        "cer": 0.08
+      },
+      "tagged_negative": {
+        "n": 1505,
+        "exact_match": 0.8112956810631229,
+        "digit_accuracy": 0.9522923588039867,
+        "cer": 0.04717607973421927
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1505,
+        "True": 175
+      }
+    },
+    "low_contrast": {
+      "tagged_positive": {
+        "n": 176,
+        "exact_match": 0.6079545454545454,
+        "digit_accuracy": 0.8988636363636363,
+        "cer": 0.09886363636363636
+      },
+      "tagged_negative": {
+        "n": 1504,
+        "exact_match": 0.8211436170212766,
+        "digit_accuracy": 0.9545212765957447,
+        "cer": 0.0449468085106383
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1504,
+        "True": 176
+      }
+    },
+    "glare": {
+      "tagged_positive": {
+        "n": 63,
+        "exact_match": 0.746031746031746,
+        "digit_accuracy": 0.9301587301587302,
+        "cer": 0.06349206349206349
+      },
+      "tagged_negative": {
+        "n": 1617,
+        "exact_match": 0.8008658008658008,
+        "digit_accuracy": 0.9494124922696351,
+        "cer": 0.05009276437847866
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1617,
+        "True": 63
+      }
+    },
+    "dark": {
+      "tagged_positive": {
+        "n": 72,
+        "exact_match": 0.8333333333333334,
+        "digit_accuracy": 0.9527777777777777,
+        "cer": 0.04722222222222222
+      },
+      "tagged_negative": {
+        "n": 1608,
+        "exact_match": 0.7972636815920398,
+        "digit_accuracy": 0.9485074626865672,
+        "cer": 0.050746268656716415
+      },
+      "unknown_count": 0,
+      "annotation_values": {
+        "False": 1608,
+        "True": 72
+      }
+    },
+    "half_digit": {
+      "tagged_positive": {
+        "n": 59,
+        "exact_match": 0.6779661016949152,
+        "digit_accuracy": 0.9152542372881356,
+        "cer": 0.07796610169491526
+      },
+      "tagged_negative": {
+        "n": 41,
+        "exact_match": 0.8292682926829268,
+        "digit_accuracy": 0.9609756097560975,
+        "cer": 0.03902439024390244
+      },
+      "unknown_count": 1580,
+      "annotation_values": {
+        "": 1580,
+        "True": 59,
+        "False": 41
+      }
+    }
+  },
+  "error_analysis": {
+    "incorrect_readings": 338,
+    "incorrect_digit_positions": 431,
+    "incorrect_digits_by_position": [
+      23,
+      59,
+      40,
+      79,
+      230
+    ],
+    "confusion_matrix_actual_rows_predicted_columns": [
+      [
+        3143,
+        12,
+        4,
+        3,
+        0,
+        0,
+        2,
+        0,
+        0,
+        10
+      ],
+      [
+        38,
+        854,
+        1,
+        6,
+        3,
+        1,
+        2,
+        13,
+        4,
+        1
+      ],
+      [
+        6,
+        4,
+        705,
+        8,
+        5,
+        2,
+        0,
+        3,
+        0,
+        4
+      ],
+      [
+        3,
+        2,
+        4,
+        531,
+        4,
+        14,
+        10,
+        4,
+        12,
+        6
+      ],
+      [
+        5,
+        5,
+        4,
+        4,
+        625,
+        12,
+        1,
+        8,
+        0,
+        2
+      ],
+      [
+        5,
+        2,
+        7,
+        3,
+        8,
+        519,
+        6,
+        1,
+        1,
+        0
+      ],
+      [
+        2,
+        2,
+        1,
+        7,
+        0,
+        3,
+        406,
+        0,
+        7,
+        14
+      ],
+      [
+        1,
+        6,
+        7,
+        2,
+        6,
+        2,
+        9,
+        440,
+        4,
+        6
+      ],
+      [
+        3,
+        2,
+        0,
+        16,
+        0,
+        0,
+        2,
+        9,
+        391,
+        6
+      ],
+      [
+        10,
+        0,
+        1,
+        9,
+        0,
+        0,
+        16,
+        3,
+        10,
+        355
+      ]
+    ],
+    "most_frequent_actual_to_predicted_pairs": [
+      {
+        "actual": "1",
+        "predicted": "0",
+        "count": 38
+      },
+      {
+        "actual": "8",
+        "predicted": "3",
+        "count": 16
+      },
+      {
+        "actual": "9",
+        "predicted": "6",
+        "count": 16
+      },
+      {
+        "actual": "3",
+        "predicted": "5",
+        "count": 14
+      },
+      {
+        "actual": "6",
+        "predicted": "9",
+        "count": 14
+      },
+      {
+        "actual": "1",
+        "predicted": "7",
+        "count": 13
+      },
+      {
+        "actual": "3",
+        "predicted": "8",
+        "count": 12
+      },
+      {
+        "actual": "4",
+        "predicted": "5",
+        "count": 12
+      },
+      {
+        "actual": "0",
+        "predicted": "1",
+        "count": 12
+      },
+      {
+        "actual": "9",
+        "predicted": "0",
+        "count": 10
+      }
+    ]
+  },
+  "recorded_historical_validation": {
+    "exact_match": 0.7988,
+    "exact_match_percent": 79.88,
+    "source": "docs/cnn-multihead-aspect-ratio-results.md (recorded V4 summary)",
+    "official_test_rerun": false
+  },
+  "recorded_official_test": {
+    "sample_count": 2000,
+    "exact_match": 0.935,
+    "digit_accuracy": 0.9858,
+    "source": "previously recorded Colab result; not evaluated in this reproduction"
+  },
+  "comparison": {
+    "exact_match_difference_percentage_points": 0.0009523809523903637,
+    "matches_recorded_after_rounding_to_2dp": true
+  },
+  "publication_derived_analysis": {
+    "source": "predictions_validation.csv and existing metrics.json; no model re-inference",
+    "validation_reading_error_distribution_0_to_5": [
+      1342,
+      264,
+      58,
+      13,
+      3,
+      0
+    ],
+    "fully_correct_readings": 1342,
+    "incorrect_readings": 338,
+    "incorrect_digit_positions": 431,
+    "total_digit_positions": 8400,
+    "incorrect_digits_by_position": [
+      23,
+      59,
+      40,
+      79,
+      230
+    ],
+    "fifth_digit_error_share": 0.5336426914153132,
+    "rollover_postprocessing_changed_rows": 0,
+    "confusion_matrix_row_support": [
+      3174,
+      923,
+      737,
+      590,
+      666,
+      552,
+      442,
+      483,
+      429,
+      404
+    ],
+    "row_normalized_confusion_percent": [
+      [
+        99.02331442974165,
+        0.3780718336483932,
+        0.1260239445494644,
+        0.0945179584120983,
+        0.0,
+        0.0,
+        0.0630119722747322,
+        0.0,
+        0.0,
+        0.315059861373661
+      ],
+      [
+        4.117009750812568,
+        92.52437703141928,
+        0.10834236186348861,
+        0.6500541711809318,
+        0.3250270855904659,
+        0.10834236186348861,
+        0.21668472372697722,
+        1.4084507042253522,
+        0.43336944745395445,
+        0.10834236186348861
+      ],
+      [
+        0.8141112618724559,
+        0.5427408412483039,
+        95.65807327001356,
+        1.0854816824966078,
+        0.6784260515603799,
+        0.27137042062415195,
+        0.0,
+        0.40705563093622793,
+        0.0,
+        0.5427408412483039
+      ],
+      [
+        0.5084745762711864,
+        0.3389830508474576,
+        0.6779661016949152,
+        90.0,
+        0.6779661016949152,
+        2.3728813559322033,
+        1.694915254237288,
+        0.6779661016949152,
+        2.0338983050847457,
+        1.0169491525423728
+      ],
+      [
+        0.7507507507507507,
+        0.7507507507507507,
+        0.6006006006006006,
+        0.6006006006006006,
+        93.84384384384384,
+        1.8018018018018018,
+        0.15015015015015015,
+        1.2012012012012012,
+        0.0,
+        0.3003003003003003
+      ],
+      [
+        0.9057971014492754,
+        0.36231884057971014,
+        1.2681159420289856,
+        0.5434782608695652,
+        1.4492753623188406,
+        94.02173913043478,
+        1.0869565217391304,
+        0.18115942028985507,
+        0.18115942028985507,
+        0.0
+      ],
+      [
+        0.4524886877828055,
+        0.4524886877828055,
+        0.22624434389140274,
+        1.583710407239819,
+        0.0,
+        0.6787330316742082,
+        91.8552036199095,
+        0.0,
+        1.583710407239819,
+        3.167420814479638
+      ],
+      [
+        0.2070393374741201,
+        1.2422360248447204,
+        1.4492753623188406,
+        0.4140786749482402,
+        1.2422360248447204,
+        0.4140786749482402,
+        1.8633540372670807,
+        91.09730848861284,
+        0.8281573498964804,
+        1.2422360248447204
+      ],
+      [
+        0.6993006993006993,
+        0.4662004662004662,
+        0.0,
+        3.7296037296037294,
+        0.0,
+        0.0,
+        0.4662004662004662,
+        2.097902097902098,
+        91.14219114219114,
+        1.3986013986013985
+      ],
+      [
+        2.4752475247524752,
+        0.0,
+        0.24752475247524752,
+        2.2277227722772275,
+        0.0,
+        0.0,
+        3.9603960396039604,
+        0.7425742574257426,
+        2.4752475247524752,
+        87.87128712871286
+      ]
+    ],
+    "half_digit": {
+      "positive": {
+        "n": 59,
+        "correct": 40,
+        "exact_match": 0.6779661016949152,
+        "wilson_95": [
+          0.5510500442652536,
+          0.7831242475811436
+        ],
+        "d5_errors": 14,
+        "d5_error_rate": 0.23728813559322035,
+        "d5_error_wilson_95": [
+          0.14694618592462405,
+          0.3597489070640275
+        ]
+      },
+      "negative": {
+        "n": 41,
+        "correct": 34,
+        "exact_match": 0.8292682926829268,
+        "wilson_95": [
+          0.6873738759959581,
+          0.91474748022405
+        ],
+        "d5_errors": 4,
+        "d5_error_rate": 0.0975609756097561,
+        "d5_error_wilson_95": [
+          0.03859708489808934,
+          0.22547681305523387
+        ]
+      },
+      "unknown": 1580,
+      "unknown_d5": {
+        "n": 1580,
+        "d5_errors": 212,
+        "d5_error_rate": 0.1341772151898734,
+        "d5_error_wilson_95": [
+          0.11825509293137583,
+          0.15187387511524847
+        ]
+      },
+      "difference_positive_minus_negative_pp": -15.130219098801156
+    },
+    "overall_validation_exact_match": 0.7988095238095239,
+    "recorded_official_test_exact_match": 0.935,
+    "official_test_minus_validation_exact_match_percentage_points": 13.61904761904762,
+    "wilson_interval": {
+      "method": "two-sided nominal 95% Wilson score interval, z=1.959963984540054",
+      "caveat": "Descriptive binomial intervals; tag groups overlap and are not causal comparisons."
+    },
+    "annotation_caveat": "Blank half_digit tags remain unknown and are excluded from negative groups."
+  }
+}

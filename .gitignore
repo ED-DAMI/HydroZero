@@ -12,7 +12,49 @@ htmlcov/
 
 data/raw/
 data/processed/
-experiments/
+experiments/*
+
+# The verified CNN V4 contribution is the only experiment directory published.
+!experiments/cnn_multihead_v4/
+experiments/cnn_multihead_v4/*
+!experiments/cnn_multihead_v4/README.md
+!experiments/cnn_multihead_v4/architecture_cnn.mmd
+!experiments/cnn_multihead_v4/architecture_cnn.png
+!experiments/cnn_multihead_v4/architecture_cnn.svg
+!experiments/cnn_multihead_v4/aspect_ratio_comparison.png
+!experiments/cnn_multihead_v4/aspect_ratio_comparison.svg
+!experiments/cnn_multihead_v4/confusion_validation.png
+!experiments/cnn_multihead_v4/confusion_validation.svg
+!experiments/cnn_multihead_v4/difficulty_analysis_validation.png
+!experiments/cnn_multihead_v4/difficulty_analysis_validation.svg
+!experiments/cnn_multihead_v4/errors_validation.png
+!experiments/cnn_multihead_v4/errors_validation.svg
+!experiments/cnn_multihead_v4/evaluation_manifest.json
+!experiments/cnn_multihead_v4/experiment_summary.csv
+!experiments/cnn_multihead_v4/metrics.json
+!experiments/cnn_multihead_v4/model_evolution.png
+!experiments/cnn_multihead_v4/model_evolution.svg
+!experiments/cnn_multihead_v4/precision_position_validation.png
+!experiments/cnn_multihead_v4/precision_position_validation.svg
+!experiments/cnn_multihead_v4/predictions_validation.csv
+!experiments/cnn_multihead_v4/reproduce_validation.py
+!experiments/cnn_multihead_v4/publication_figures.py
+!experiments/cnn_multihead_v4/architecture_cnn_fr.mmd
+!experiments/cnn_multihead_v4/confusion_validation_counts.csv
+!experiments/cnn_multihead_v4/confusion_normalized_validation.png
+!experiments/cnn_multihead_v4/confusion_normalized_validation.svg
+!experiments/cnn_multihead_v4/confusion_off_diagonal_validation.png
+!experiments/cnn_multihead_v4/confusion_off_diagonal_validation.svg
+!experiments/cnn_multihead_v4/half_digit_annotation_coverage.png
+!experiments/cnn_multihead_v4/half_digit_annotation_coverage.svg
+!experiments/cnn_multihead_v4/performance_summary.png
+!experiments/cnn_multihead_v4/performance_summary.svg
+!experiments/cnn_multihead_v4/*_print.png
+!experiments/cnn_multihead_v4/*_print.svg
+!experiments/cnn_multihead_v4/*_fr.png
+!experiments/cnn_multihead_v4/*_fr.svg
+!experiments/cnn_multihead_v4/*_fr_print.png
+!experiments/cnn_multihead_v4/*_fr_print.svg
 
 # Local CNN experiment artifacts stay out of Git; track their recipes under configs/.
 models/cnn_*.pt
