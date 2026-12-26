@@ -88,7 +88,7 @@ class MeterReadingPipeline:
             raise ValueError("L'image doit être un tableau HWC RGB.")
         return array
 
-    def read(self, image: Any) -> Reading:
+    def read(self, image: Any, *, optimize_v4: bool = False) -> Reading:
         """Retourne une lecture de cinq chiffres avec score global recalculé."""
         rgb = self._to_rgb(image)
         if self.detector is not None:
@@ -100,7 +100,13 @@ class MeterReadingPipeline:
         if preprocess.get("clahe", False):
             bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
             rgb = cv2.cvtColor(apply_clahe(bgr), cv2.COLOR_BGR2RGB)
-        prediction = self.reader.predict(rgb)
+        if optimize_v4:
+            optimized_predict = getattr(self.reader, "predict_optimized_horizontal_tta", None)
+            if optimized_predict is None:
+                raise ValueError("Optimized V4 inference is unavailable for this reader.")
+            prediction = optimized_predict(rgb)
+        else:
+            prediction = self.reader.predict(rgb)
         text = format_reading(prediction.text)
         text = apply_rollover_consistency(text, prediction.digit_confidences)
         confidence = global_confidence(prediction.digit_confidences)

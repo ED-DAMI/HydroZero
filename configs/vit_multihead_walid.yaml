@@ -1,0 +1,20 @@
+model:
+  name: vit_multihead_walid
+  display_name: ViT Multi-head (5/6 digits)
+  backbone: vit_small_patch16_224
+  pretrained: false
+  positions: 6
+  classes: 11
+  class_mapping: "0123456789_"
+  empty_class_index: 10
+  supported_reading_lengths: [5, 6]
+data:
+  image_size: [64, 224]
+  color: RGB
+preprocessing:
+  resize: [64, 224]
+  to_tensor: true
+  normalization: "inside model: (x - 0.5) / 0.5"
+checkpoint:
+  filename: vit_multihead_5_6_s42_meilleur.pt
+  sha256: 98740e8d7fd3961edcacc428012c83f005bc795e5908021ce044ff79ef2160e6

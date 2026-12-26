@@ -5,10 +5,55 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import cv2
+import numpy as np
 import torch
 from torch import nn
 
 from src.models.base import BaseReader, Reading, image_to_tensor, reading_from_logits
+
+
+def cnn_training_image_to_tensor(image: Any, image_size: tuple[int, int]) -> torch.Tensor:
+    """Prepare an RGB image with the exact V4 dataset evaluation pipeline.
+
+    V4 training/evaluation uses OpenCV RGB ``INTER_LINEAR`` resize followed
+    by float32 scaling to [0, 1]. The model applies its configured channel
+    normalization in ``forward``. Keep tensor inputs on the shared helper path
+    because they may already be CHW/BCHW tensors rather than source images.
+    """
+    if isinstance(image, torch.Tensor):
+        return image_to_tensor(image, image_size)
+
+    if isinstance(image, (str, Path)):
+        bgr = cv2.imread(str(image), cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise FileNotFoundError(f"Image illisible : {image}")
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    elif hasattr(image, "convert"):
+        rgb = np.asarray(image.convert("RGB"))
+    else:
+        rgb = np.asarray(image)
+
+    if rgb.ndim == 2:
+        rgb = np.repeat(rgb[:, :, None], 3, axis=2)
+    if rgb.ndim != 3:
+        raise ValueError("L'image doit être un tableau HWC RGB.")
+    if rgb.shape[-1] == 4:
+        rgb = rgb[:, :, :3]
+    if rgb.shape[-1] != 3:
+        raise ValueError("L'image doit avoir trois canaux RGB.")
+    if rgb.dtype != np.uint8:
+        if np.issubdtype(rgb.dtype, np.floating):
+            if not np.isfinite(rgb).all():
+                raise ValueError("L'image contient des valeurs non finies.")
+            if rgb.size and float(rgb.max()) <= 1.0:
+                rgb = np.rint(rgb * 255.0)
+        rgb = np.clip(rgb, 0, 255).astype(np.uint8)
+
+    height, width = image_size
+    resized = cv2.resize(rgb, (width, height), interpolation=cv2.INTER_LINEAR)
+    chw = np.ascontiguousarray(resized.transpose(2, 0, 1))
+    return torch.from_numpy(chw).unsqueeze(0).float().div_(255.0)
 
 
 class _CompactBackbone(nn.Module):
@@ -108,8 +153,41 @@ class CNNMultiHeadReader(nn.Module, BaseReader):
     def predict(self, image: Any) -> Reading:
         """Prédit l'index depuis une image."""
         self.eval()
-        tensor = image_to_tensor(image, self.image_size).to(next(self.parameters()).device)
+        tensor = cnn_training_image_to_tensor(image, self.image_size).to(
+            next(self.parameters()).device
+        )
         return reading_from_logits(self(tensor))
+
+    @torch.inference_mode()
+    def predict_optimized_horizontal_tta(self, image: Any) -> Reading:
+        """Predict from three resize-aligned views using the frozen V4 weights."""
+        self.eval()
+        base = cnn_training_image_to_tensor(image, self.image_size)
+        if base.shape[0] != 1:
+            raise ValueError("TTA accepts one source image at a time.")
+        resized_rgb = (
+            np.rint(base[0].permute(1, 2, 0).cpu().numpy() * 255.0).clip(0, 255).astype(np.uint8)
+        )
+        height, width = self.image_size
+        views = [resized_rgb]
+        for dx in (-1, 1):
+            matrix = np.float32([[1, 0, dx], [0, 1, 0]])
+            shifted = cv2.warpAffine(
+                resized_rgb,
+                matrix,
+                (width, height),
+                flags=cv2.INTER_LINEAR,
+                borderMode=cv2.BORDER_REFLECT_101,
+            )
+            views.append(shifted)
+        batch = (
+            torch.from_numpy(np.stack(views).transpose(0, 3, 1, 2).copy())
+            .float()
+            .div_(255.0)
+            .to(next(self.parameters()).device)
+        )
+        ensemble_logits = self(batch).mean(dim=0, keepdim=True)
+        return reading_from_logits(ensemble_logits)
 
     def load(self, path: str | Path) -> None:
         """Charge les paramètres d'un checkpoint."""
