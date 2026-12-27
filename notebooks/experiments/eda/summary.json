@@ -1,0 +1,11 @@
+{
+  "n_train":1867,
+  "n_test":2000,
+  "labels_uniques":3128,
+  "part_zero_initial":0.5135764158,
+  "taille_mediane":[
+    200.0,
+    60.0
+  ],
+  "ratio_median":3.3333333333
+}
