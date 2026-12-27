@@ -22,7 +22,7 @@
 
 ## Sommaire
 
-- [État vérifié au 18 décembre 2026](#statuts)
+- [État vérifié au 27 décembre 2026](#statuts)
 1. [Présentation et vision](#presentation)
 2. [Contexte métier et étude de cas](#contexte-metier)
 3. [Problématique et objectifs scientifiques](#objectifs-scientifiques)
@@ -330,10 +330,12 @@ HydroZero/
 │   ├── postprocessing/     # format, confiance et cohérence des roues
 │   ├── preprocessing/      # transformations d'images
 │   └── training/           # entraînement et analyses associées
-└── tests/                  # tests Python unitaires et d'intégration
+└── tests/                  # 31 fichiers de tests Python unitaires et d'intégration
 ```
 
 Les cinq checkpoints listés dans `models/` et `experiments/wheel_cnn.pt` sont suivis par Git. Les données brutes ne le sont pas. Les scripts d'entraînement et d'évaluation se trouvent dans `src/training/` et `src/evaluation/`; les notebooks apportent aussi des expériences qui ne sont pas toutes reproductibles par une commande CLI.
+
+L'application Flutter comprend six fichiers de tests sous `mobile/test/`.
 
 ---
 
@@ -372,9 +374,9 @@ Le modèle CNN multi-têtes évalué reçoit un recadrage RGB redimensionné en 
 
 | Modèle | Principe, entrée et sortie | Paramètres et fichier de poids du benchmark | Configuration et entraînement |
 |---|---|---|---|
-| **CRNN 5 chiffres (CTC)** | Image en niveaux de gris `32×128`; CNN puis BiLSTM; sortie séquentielle avec 10 chiffres et le symbole blank, décodage CTC en chaîne. | 8.188555 M paramètres; `32.791361` Mo. | Configuration existante : `configs/crnn_ctc.yaml`; commande CLI de cette configuration : `uv run python -m src.training.train --config configs/crnn_ctc.yaml`. Le benchmark utilise le checkpoint legacy `models/CRNN_CTC_meilleur.pt`; la commande qui reproduit exactement ce checkpoint est **À COMPLÉTER**. |
+| **CRNN 5 chiffres (CTC)** | Image en niveaux de gris `32×128`; CNN puis BiLSTM; sortie séquentielle avec 10 chiffres et le symbole blank, décodage CTC en chaîne. | 8.188555 M paramètres; `32.791361` Mo. | `configs/crnn_ctc.yaml` et `uv run python -m src.training.train --config configs/crnn_ctc.yaml` entraînent le lecteur `crnn_ctc` actuel. Le benchmark utilise le checkpoint grayscale legacy `models/CRNN_CTC_meilleur.pt`; la commande reproduisant exactement ce checkpoint est **À COMPLÉTER**. Les options `channels`, `lstm_layers` et `lstm_dropout` de ce YAML ne sont pas toutes consommées par le lecteur actuel. |
 | **CNN multi-têtes (ResNet18)** | Image RGB `48×160`; ResNet18 et cinq têtes, chacune classant un chiffre parmi 10 classes; sortie de cinq chiffres. | 11.202162 M paramètres; `44.897987` Mo. | Configuration : `configs/cnn_multihead_strong_aspect_40ep.yaml`; entraînement : `uv run python -m src.training.train --config configs/cnn_multihead_strong_aspect_40ep.yaml`. |
-| **Wheel CNN** | Image redimensionnée en niveaux de gris `60×200`, découpée en cinq cases `60×40`; petit CNN partagé, lecture dans les orientations normale et retournée de 180°; cinq classes de chiffre. | Largeur 16; 0.358026 M paramètres; `1.446088` Mo. | `configs/wheel_cnn.yaml` décrit l'adaptateur d'inférence. Entraînement CLI : `uv run python -m src.training.train_wheel --splits data/splits --out experiments/wheel_cnn.pt` (4 rounds, 6 époques par round, batch 128, seed 42 par défaut). |
+| **Wheel CNN** | Image redimensionnée en niveaux de gris `60×200`, découpée en cinq cases `60×40`; petit CNN partagé, lecture dans les orientations normale et retournée de 180°; cinq classes de chiffre. | Largeur 16; 0.358026 M paramètres; `1.446088` Mo. | `configs/wheel_cnn.yaml` décrit l'adaptateur d'inférence. Entraînement CLI : `uv run python -m src.training.train_wheel --splits data/splits --out experiments/wheel_cnn.pt` (4 rounds, 6 époques par round, batch 128, seed 42 par défaut). Le JSON consigne 93,0952380952381 % d'exactitude de validation au meilleur round. |
 | **ViT multi-têtes (pooling zones)** | RGB `64×224`; backbone `vit_small_patch16_224`; grille de patchs agrégée en cinq zones horizontales, une tête à 10 classes par position. | 21.684914 M paramètres; `86.807781` Mo. | **À COMPLÉTER** pour la configuration et la commande reproduisant ce checkpoint avec pooling « zones ». `configs/vit_multihead.yaml` et `ViTMultiHeadReader` entraînent/utilisent le mean pooling, pas le pooling du checkpoint évalué. |
 
 Les quatre lignes ont été évaluées sur le même test à cinq chiffres. Les lecteurs HOG-SVM, TrOCR et d'autres variantes ViT sont aussi présents dans `src/`, mais leurs résultats ne figurent pas dans ce benchmark commun. Le checkpoint ViT mesuré avec pooling « zones » ne doit pas être confondu avec le `ViTMultiHeadReader` du code d'inférence, qui fait un mean pooling des jetons de patch.
@@ -504,6 +506,8 @@ Le rapport daté du 22 décembre 2026 compare quatre modèles sur le test offici
 
 Sources : [`synthese.csv`](report/benchmark/synthese.csv), les quatre CSV de prédictions et le [rapport complet](report/benchmark/rapport_benchmark.md). Le benchmark mesure une graine et un checkpoint par modèle; les résultats ne donnent pas de variance inter-graine.
 
+Pour le Wheel CNN, [`experiments/wheel_cnn.json`](experiments/wheel_cnn.json) consigne l'entraînement en quatre rounds; le meilleur exact match de validation est 93,0952380952381 %. Ce résultat de validation est distinct du score de test reporté ci-dessus.
+
 ### Robustesse
 
 Le test de robustesse utilise 1 000 images, 10 perturbations synthétiques et trois niveaux par perturbation. Les colonnes résument la précision moyenne sur les perturbations et la chute relative consignées dans [`robustesse.csv`](report/benchmark/robustesse.csv).
@@ -557,7 +561,7 @@ Les prédictions image par image sont dans `report/benchmark/predictions_*.csv`;
 
 Streamlit conserve les enregistrements en mémoire de session, avec une limite de 30 par session; ce stockage n'est pas durable. L'application Flutter persiste son historique sur l'appareil. La galerie Smart Scan utilise des exemples de validation; leurs labels sont cachés avant l'inférence.
 
-Le parcours d'inférence attend un recadrage de l'afficheur. Les pages Vision Lab, Model Arena, Stress Lab et Wheel Lab figurent dans l'application Streamlit; les modèles ou fonctions sans artefact requis sont indiqués comme indisponibles.
+Le parcours d'inférence attend un recadrage de l'afficheur. Les pages Vision Lab, Model Arena, Stress Lab et Wheel Lab figurent dans l'application Streamlit; les modèles ou fonctions sans artefact requis sont indiqués comme indisponibles. Le compteur de la page d'accueil affiche aussi l'inférence de validation enregistrée pour `train889.jpg` (`00029`), identifiée comme exemple et non comme une nouvelle inférence.
 
 Le contrat HTTP est décrit dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
 
@@ -573,7 +577,7 @@ Le contrat HTTP est décrit dans [`docs/frontend-prediction-adapter.md`](docs/fr
 |---|---|
 | Temps moyen par relevé | Capture + traitement + vérification / correction + sauvegarde |
 | Taux de corrections | Relevés corrigés / relevés proposés |
-| Taux de vérification approfondie | Lectures `review_required` ou `invalid` / lectures traitées |
+| Taux de vérification approfondie | Lectures restant `pending` ou signalées par le score inférieur au seuil expérimental / lectures traitées |
 | Erreurs résiduelles | Index finaux incorrects / relevés contrôlés par référence indépendante |
 | Traçabilité | Relevés avec photo, version du modèle et décision enregistrées / relevés validés |
 
