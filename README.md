@@ -55,6 +55,7 @@
 |---|---|
 | Implémentée | Le code correspondant existe dans le dépôt. |
 | Prévue | La fonction est envisagée, mais n'est pas livrée dans le code actuel. |
+| À COMPLÉTER | Un livrable ou une preuve demandée n'a pas été trouvé dans le checkout. |
 
 Ces statuts décrivent la présence du code; ils ne signifient pas que chaque modèle dispose d'un checkpoint ou que chaque parcours a été retesté dans ce checkout.
 
@@ -104,17 +105,17 @@ Cette normalisation de format ne prouve pas que le modèle a reconnu les zéros 
 
 | Exigence de l'énoncé | Section | Livrable vérifiable | Statut |
 |---|---|---|---|
-| Lire une image recadrée et proposer l'**index complet** | [§7](#pipeline) | `src/inference/pipeline.py`, `src/inference/api.py` | ✅ |
-| **Cinq chiffres**, bon ordre, **zéros initiaux** | [§1](#presentation), [§9](#confiance) | `src/postprocessing/format.py`, `src/models/base.py` | ✅ |
-| Base **Word-Wheel**, sous-ensemble 5 chiffres et splits reproductibles | [§5](#donnees) | `src/data/splits.py` et commande de vérification | ✅ |
-| Images déjà recadrées ; repérage = prolongement | [§4](#perimetre) | Extension E3 (YOLO) | ⬜ |
-| **Mettre en œuvre et comparer** toutes les méthodes prévues | [§8](#modeles), [§10](#evaluation) | Baselines et comparaison complète en cours | 🟨 |
-| **Justifier la solution retenue** par les essais | [§12](#resultats) | `docs/cnn-multihead-strong.md` | 🟨 |
-| **Analyser les relevés** par difficulté | [§11](#analyse-erreurs) | `src/evaluation/error_analysis.py` | 🟨 |
-| **Démo côte à côte** image ↔ index proposé, confirmation/correction | [§13](#application) | `app/streamlit_app.py` | ✅ |
-| Rapport **30 pages (+2)** | [§20](#livrables) | `report/` | ⬜ |
-| **Présentation orale** + démonstration | [§20](#livrables) | À COMPLÉTER : le dossier `report/slides/` est absent | ⬜ |
-| **Code documenté** + instructions de lancement | [§15](#installation), [§16](#utilisation) | ce README et `docs/` | 🟨 |
+| Lire une image recadrée et proposer l'**index complet** | [§7](#pipeline) | `src/inference/pipeline.py`, `src/inference/api.py` | Implémentée |
+| **Cinq chiffres**, bon ordre, **zéros initiaux** | [§1](#presentation), [§9](#confiance) | `src/postprocessing/format.py`, `src/models/base.py` | Implémentée |
+| Base **Word-Wheel**, sous-ensemble 5 chiffres et splits reproductibles | [§5](#donnees) | `src/data/splits.py`, CSV et manifeste versionnés | Implémentée |
+| Repérer l'afficheur dans une photo entière | [§7](#pipeline) | Module de détection présent, poids de détecteur absents | Prévue |
+| Comparer les modèles | [§8](#modeles), [§12](#resultats) | Benchmark commun de quatre lecteurs | Implémentée |
+| Justifier formellement un choix de modèle | [§12](#resultats), [§20](#livrables) | Benchmark présent; ADR de décision absente | À COMPLÉTER |
+| Analyser les relevés par difficulté | [§11](#analyse-erreurs) | Tags et exemples disponibles; métriques détaillées par tag absentes | À COMPLÉTER |
+| **Démo côte à côte**, confirmation et correction | [§13](#application) | `app/streamlit_app.py` et application Flutter | Implémentée |
+| Rapport **30 pages (+2)** | [§20](#livrables) | Le dossier `report/` contient des résultats, pas un rapport complet vérifié | À COMPLÉTER |
+| **Présentation orale** + démonstration | [§20](#livrables) | Dossier `report/slides/` absent | À COMPLÉTER |
+| **Code documenté** + instructions de lancement | [§15](#installation), [§16](#utilisation) | Ce README, `docs/` et commentaires/docstrings dans le code | Implémentée |
 
 ---
 
@@ -156,13 +157,13 @@ L'analyse de consommation (index précédent, alertes) est une **extension méti
 | **RQ4** — Le modèle est-il exploitable sur poste standard ? | Latence, mémoire, taille | Latence CPU (médiane, p95) |
 | **RQ5** *(option)* — Généralisation à des compteurs marocains ? | Évaluation externe sur photos locales autorisées | Exact match externe, décalage de domaine |
 
-### Contributions visées *(non encore démontrées)*
+### Contributions et état actuel
 
-- Benchmark reproductible de familles de modèles classique, OCR, convolutionnelle et séquentielle.
-- Reconnaissance d'index structurés **sans perte des zéros initiaux**.
-- Analyse fine des erreurs, notamment des chiffres en transition.
-- Lecture sélective : confiance calibrée et validation humaine.
-- Prototype démontrable avec limites opérationnelles documentées.
+- Benchmark commun de quatre lecteurs (CRNN, CNN multi-têtes, Wheel CNN et ViT), avec métriques, IC bootstrap et test de McNemar.
+- Labels de cinq chiffres conservés comme chaînes dans les splits et le dataset; le pipeline complète les sorties numériques courtes avec des zéros à gauche.
+- Galerie d'erreurs, précision par position et tags présents; analyse métrique exhaustive par tag **À COMPLÉTER**.
+- Scores bruts, AURC/ECE et validation humaine implémentés; calibration probabiliste commune **prévue**.
+- Applications Streamlit, API HTTP et Flutter présentes; l'afficheur doit être recadré manuellement.
 
 ---
 
@@ -205,7 +206,7 @@ L'analyse de consommation (index précédent, alertes) est une **extension méti
   - Article : [Zhao et al., *Scientific Data* 13, 479 (2026)](https://doi.org/10.1038/s41597-026-06809-z)
   - Code de validation technique des auteurs : <https://github.com/100000000Bo/water_meter_dataset_technical_validation_python_project>
 - **Point de départ :** sous-ensemble à **cinq chiffres**, images recadrées sur l'afficheur, avec relevé exact.
-- **Prolongement :** localisation de l'afficheur sur photo entière (dossier `detection`, annoté par masques de segmentation → conversion en boîtes pour YOLO).
+- **Extension prévue :** localisation de l'afficheur sur photo entière. Le module de détection est présent, mais aucun checkpoint ni annotations de détection versionnés ne sont disponibles.
 
 ### Effectifs et provenance vérifiés
 
@@ -730,7 +731,7 @@ uv run --no-sync ruff format --check .
 
 - La seed est déclarée dans chaque YAML ; les splits sont générés de façon reproductible et contrôlés avec `manifest.json`.
 - Les dépendances Python sont décrites par `pyproject.toml` et verrouillées dans `uv.lock`.
-- Les données brutes et le checkpoint CNN sélectionné ne sont pas versionnés. Le checkpoint est identifié par SHA-256 plus haut ; les anciens fichiers CRNN suivis par Git sont hérités du dépôt.
+- Les données brutes ne sont pas versionnées. Les checkpoints CNN, CRNN, ViT et Wheel CNN présents dans `models/` sont suivis par Git; le checkpoint CNN est identifié par SHA-256 dans [`docs/cnn-multihead-strong.md`](docs/cnn-multihead-strong.md).
 
 ### Tests automatiques
 
@@ -873,11 +874,11 @@ avant de proposer une Pull Request.
 
 | Compétence | Preuve dans le dépôt |
 |---|---|
-| Vision par ordinateur | Prétraitement, segmentation, HOG-SVM, CNN, CRNN |
-| Data science rigoureuse | Protocole figé, IC bootstrap, McNemar, ablations, calibration |
-| ML fiable | Lecture sélective, risque-couverture, erreurs silencieuses |
-| Génie logiciel | Interface commune, CLI, tests, CI, reproductibilité |
-| Travail d'équipe | PR, CODEOWNERS, ADR, conventions de commits |
+| Vision par ordinateur | Prétraitement, segmentation, HOG-SVM, CNN, CRNN, ViT |
+| Évaluation expérimentale | Splits versionnés, IC bootstrap, McNemar, robustesse synthétique |
+| Mesures de confiance | Scores bruts, AURC et ECE; calibration probabiliste non livrée |
+| Génie logiciel | API, interface Streamlit, application Flutter et tests présents |
+| Travail d'équipe | Contributions et documentation suivies dans le dépôt |
 
 ---
 
