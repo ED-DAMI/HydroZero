@@ -51,22 +51,20 @@
 
 ### Légende des statuts (utilisée dans tout le document)
 
-| Symbole | Signification |
+| Statut | Signification |
 |---|---|
-| ⬜ | **Prévu** — décrit, pas encore développé |
-| 🟨 | **Développé** — code écrit, pas encore validé par des tests |
-| ✅ | **Testé** — développé, testé, résultat vérifié |
+| Implémentée | Le code correspondant existe dans le dépôt. |
+| Prévue | La fonction est envisagée, mais n'est pas livrée dans le code actuel. |
 
-Les statuts ci-dessous reflètent les preuves consignées dans ce dépôt. Les extensions non testées restent ⬜.
+Ces statuts décrivent la présence du code; ils ne signifient pas que chaque modèle dispose d'un checkpoint ou que chaque parcours a été retesté dans ce checkout.
 
-### État vérifié au 19 décembre 2026
+### État vérifié au 27 décembre 2026
 
-- **Lecteur retenu pour la démonstration :** ResNet18 avec cinq têtes de classification, entraîné sur des recadrages de cinq roues. Le modèle redimensionne l'entrée en `48×160` et préserve les zéros initiaux sous forme de chaîne.
-- **Validation locale :** 1 680 images ; exact match **79,88 %**, exactitude par chiffre **94,87 %**, CER **5,06 %**. Le meilleur checkpoint est l'époque 37 sur 40.
-- **Test officiel :** exact match **93,50 %**, exactitude par chiffre **98,58 %**, CER **1,38 %**, résultats obtenus sur Colab et consignés par l'équipe ; ils n'ont pas été recalculés dans la vérification locale décrite ici.
-- **Vérifications logicielles :** 196 tests passent dans l'environnement Python 3.11.9 isolé ; `pip check` ne signale aucun conflit. Ruff ciblé passe pour l'application, tandis que Ruff global signale 122 points existants à examiner. Le parcours local HTTP et le pipeline hors ligne ont prédit `00029` pour l'exemple de validation `train889.jpg`.
-- **Artefact local (non versionné) :** `models/cnn_multihead_strong_aspect_40ep.pt`, SHA-256 `875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`.
-- **Limites :** l'image doit être recadrée sur les cinq roues ; le détecteur n'est pas disponible. Les scores de confiance sont non calibrés. L'API HTTP est destinée au développement local, sans authentification ni TLS.
+- **Objectif :** lire les cinq chiffres d'un compteur à roues depuis une image recadrée du Word-Wheel Water Meter Dataset.
+- **Benchmark documenté :** quatre lecteurs comparés sur les 2 000 images de test à cinq chiffres. Le meilleur exact match consigné est **98,70 %** pour Wheel CNN; le tableau détaillé et les autres métriques figurent dans [Résultats expérimentaux](#resultats).
+- **Application :** le dépôt comprend l'interface Streamlit, une API HTTP et un client Flutter. La disponibilité d'un lecteur dépend de la présence et de la compatibilité de son checkpoint.
+- **Limites principales :** pas de détecteur entraîné livré; scores non calibrés; une graine par modèle; latences sur CPU à un thread; robustesse mesurée sur un sous-ensemble avec perturbations synthétiques. Le checkpoint ViT évalué utilise un pooling « zones », contrairement au mean pooling de `ViTMultiHeadReader`.
+- **Vérifications logicielles :** la dernière exécution complète consignée dans ce README date du 19 décembre 2026 (196 tests dans l'environnement Python 3.11.9 isolé). Ce nombre n'est pas présenté comme une exécution du code actuel au 27 décembre.
 
 Le détail des métriques est dans [Résultats expérimentaux](#resultats), les commandes dans [Installation](#installation) et [Utilisation](#utilisation), et les preuves du parcours API dans [`docs/website-validation-log.md`](docs/website-validation-log.md).
 
@@ -76,7 +74,7 @@ Le détail des métriques est dans [Résultats expérimentaux](#resultats), les 
 
 ## 1. Présentation et vision
 
-**HydroZero** lit l'index d'un compteur d'eau mécanique à partir d'une photo et restitue **les cinq chiffres dans le bon ordre, zéros initiaux compris**. Il combine traitement d'images, Machine Learning, Deep Learning et estimation d'incertitude pour **assister** l'agent de relève et réduire le risque d'erreur de transcription.
+**HydroZero** lit l'index d'un compteur d'eau mécanique à partir d'une photo du *Word-Wheel Water Meter Dataset* et restitue **les cinq chiffres dans le bon ordre, zéros initiaux compris**. Le lecteur consomme un recadrage de l'afficheur; l'application permet de le régler avant l'inférence. Le projet combine traitement d'images et modèles de reconnaissance pour assister la lecture et permettre une vérification humaine.
 
 > **Un système qui sait quand il sait, et qui demande de l'aide quand il ne sait pas.**
 
@@ -92,15 +90,15 @@ Le nom associe **Hydro** (eau) et **Zero** (préservation des zéros initiaux ; 
 
 ### Contrainte fondamentale : les zéros initiaux
 
-L'index est **toujours une chaîne de 5 caractères** (fichiers, prédictions, interface, exports). Une valeur numérique peut être calculée *en plus*, jamais *à la place*.
+L'index transmis par l'application est une chaîne de cinq caractères. Le pipeline appelle `format_reading`, qui complète avec des zéros à gauche une chaîne numérique de moins de cinq caractères; une valeur de plus de cinq chiffres ou non numérique est rejetée. Les modèles et fichiers de référence conservent les labels comme chaînes pour ne pas perdre les zéros.
 
 | Vérité terrain | Prédiction | Interprétation |
 |---|---|---|
 | `00427` | `00427` | ✅ Exacte |
-| `00427` | `427` | ❌ Invalide : zéros initiaux manquants |
+| `00427` | `427` | Complété en `00427` par la normalisation du pipeline |
 | `00427` | `00428` | ❌ Incorrecte : dernier chiffre différent |
 
-**Aucun `zfill` automatique n'est appliqué aux prédictions.** Un décodage contraint à 5 chiffres peut être étudié comme variante *explicite* et évaluée séparément.
+Cette normalisation de format ne prouve pas que le modèle a reconnu les zéros initiaux. Le benchmark évalue les sorties enregistrées des modèles et compte une séquence incorrecte comme une erreur.
 
 ### Traçabilité du cahier des charges
 
@@ -115,7 +113,7 @@ L'index est **toujours une chaîne de 5 caractères** (fichiers, prédictions, i
 | **Analyser les relevés** par difficulté | [§11](#analyse-erreurs) | `src/evaluation/error_analysis.py` | 🟨 |
 | **Démo côte à côte** image ↔ index proposé, confirmation/correction | [§13](#application) | `app/streamlit_app.py` | ✅ |
 | Rapport **30 pages (+2)** | [§20](#livrables) | `report/` | ⬜ |
-| **Présentation orale** + démonstration | [§20](#livrables) | `report/slides/` | ⬜ |
+| **Présentation orale** + démonstration | [§20](#livrables) | À COMPLÉTER : le dossier `report/slides/` est absent | ⬜ |
 | **Code documenté** + instructions de lancement | [§15](#installation), [§16](#utilisation) | ce README et `docs/` | 🟨 |
 
 ---
@@ -172,47 +170,26 @@ L'analyse de consommation (index précédent, alertes) est une **extension méti
 
 ## 4. Fonctionnalités et périmètre
 
-### Principe : MVP d'abord
-
-Un **MVP bout en bout** (image → lecture → contrôle de format → affichage côte à côte) est visé **dès la phase 2** du planning, même avec un modèle faible. Les modèles se raffinent ensuite *derrière la même interface*. Le périmètre P0 doit rester fonctionnel même si les extensions ne sont pas terminées.
-
-### Modules fonctionnels
-
-| Module | Responsabilité | Priorité |
+| Fonctionnalité | Statut | Portée actuelle |
 |---|---|---|
-| **HydroZero Vision** | Prétraitement, reconnaissance des 5 chiffres, comparaison des modèles | P0 |
-| **HydroZero Trust** | Contrôle de format, confiance calibrée, statut, correction humaine | P0 (format, statut), P1 (calibration) |
-| **HydroZero Field** | Interface Streamlit, côte à côte, correction, journal | P0 (démo), P1 (journal, export) |
-| **HydroZero Analytics** | Historique simulé ou autorisé, alertes de cohérence | P2 |
-
-### Priorisation et statuts
-
-| Niveau | Fonctionnalité | Statut |
-|---|---|---|
-| **P0** | Chargement des données, splits reproductibles, **conservation des chaînes de 5 chiffres** | ⬜ |
-| **P0** | **M1** HOG + SVM · **M2** OCR prêt à l'emploi · **M3** CNN multi-têtes · **M4** CRNN + CTC | ⬜ |
-| **P0** | Métriques (exact match, CER, accuracy par position), évaluation sur protocole commun | ⬜ |
-| **P0** | Analyse d'erreurs par tag de difficulté | ⬜ |
-| **P0** | Statut `proposed` / `review_required` / `invalid`, contrôle de format | ⬜ |
-| **P0** | Application Streamlit : côte à côte, confirmation / correction | ⬜ |
-| **P0** | Tests essentiels, CI, rapport, soutenance | ⬜ |
-| **P1** | Calibration de la confiance, courbe risque-couverture | ⬜ |
-| **P1** | Banc de robustesse (dégradations synthétiques à sévérité croissante) | ⬜ |
-| **P1** | Règle de cohérence des roues (expérience avec/sans) | ⬜ |
-| **P1** | Journal de traçabilité, export CSV, cartes d'attention / Grad-CAM (exploratoire) | ⬜ |
-| **P2** | **E1** ViT multi-têtes · **E2** TrOCR-small · **E3** YOLO (photo entière) · **E4** régression circulaire | ⬜ |
-| **P2** | Export ONNX, données marocaines, historique et alertes de consommation | ⬜ |
-
-> **Règle de gel du périmètre.** On n'ouvre une extension P2 qu'une fois M1–M4 évalués sur validation, le MVP démontrable, et au moins deux semaines de marge restantes.
+| Import/capture d'une image et recadrage manuel de l'afficheur | Implémentée | Interface Streamlit et application mobile Flutter |
+| Lecture de cinq chiffres, conservation du label en chaîne et validation du format | Implémentée | Plusieurs lecteurs; le pipeline complète les sorties numériques courtes avec des zéros à gauche |
+| Inférence locale ou via API HTTP et catalogue dynamique de modèles disponibles | Implémentée | La disponibilité dépend des fichiers de configuration et des checkpoints présents |
+| Affichage des scores bruts par chiffre et avertissement sous le seuil expérimental `0.60` | Implémentée | Le score n'est pas calibré et le seuil n'est pas présenté comme une probabilité |
+| Confirmation ou correction humaine et historique | Implémentée | Historique Streamlit en mémoire de session; historique mobile local |
+| Comparaison des lecteurs par évaluation et exports de prédictions | Implémentée | Résultats du benchmark enregistrés dans `report/benchmark/` |
+| Calibration probabiliste commune des scores et seuil de décision validé | Prévue | AURC/ECE sont mesurés; aucune calibration commune livrée |
+| Détection automatique sur photo entière | Prévue | Le module de détection existe, mais aucun checkpoint de détecteur n'est livré |
+| Historique de consommation et alertes métier | Prévue | Pas de données historiques autorisées ni de module de consommation livré |
 
 ### Critères de livraison du MVP
 
-- [ ] Une image recadrée est chargée et traitée de bout en bout.
-- [ ] Les prédictions valides contiennent exactement cinq chiffres, zéros inclus.
-- [ ] Les sorties invalides sont signalées, **jamais corrigées silencieusement**.
-- [ ] Au moins trois familles de modèles sont évaluées selon le même protocole.
-- [ ] Résultats mesurés et erreurs documentés.
-- [ ] Image et index proposé visibles côte à côte ; l'agent peut confirmer ou corriger.
+- [x] Une image est chargée, recadrée et traitée par un lecteur disponible.
+- [x] Le format de sortie de l'application est une chaîne de cinq chiffres, zéros initiaux compris.
+- [ ] Les sorties numériques courtes sont actuellement complétées par le pipeline; elles ne sont pas rejetées comme invalides.
+- [x] Au moins trois familles de modèles sont évaluées sur le même test commun.
+- [x] Résultats, métriques et exemples d'erreurs sont enregistrés dans `report/benchmark/`.
+- [x] L'application permet de vérifier et corriger une lecture.
 - [ ] Commandes de lancement et tests essentiels vérifiés sur machine propre.
 
 ---
@@ -230,28 +207,38 @@ Un **MVP bout en bout** (image → lecture → contrôle de format → affichage
 - **Point de départ :** sous-ensemble à **cinq chiffres**, images recadrées sur l'afficheur, avec relevé exact.
 - **Prolongement :** localisation de l'afficheur sur photo entière (dossier `detection`, annoté par masques de segmentation → conversion en boîtes pour YOLO).
 
-### Informations annoncées — **à vérifier avant toute utilisation**
+### Effectifs et provenance vérifiés
 
-| Information | Valeur annoncée | Vérifiée ? |
-|---|---|---|
-| Images d'entraînement (5 chiffres, `rec_img`) | 11 867 | ⬜ |
-| Images de test | 2 000 | ⬜ |
-| Validation officielle | Aucune (à extraire du train) | ⬜ |
-| Taille des images | 60 × 200 px | ⬜ |
-| Origine | Tournées réelles, Hangzhou (Chine) | ⬜ |
-| Fichier d'étiquettes | `rec_label.csv` (nom d'image, index, étiquettes de situation) | ⬜ |
-| Licence de l'archive et du code | À consulter | ⬜ |
+Le manifeste versionné indique le seed `42`, un ratio de validation de `0.15` et les effectifs suivants. Les CSV des splits contiennent les colonnes `image_path` et `label`; les labels sont lus comme chaînes de cinq chiffres.
 
-> **Ces chiffres sont des informations de documentation, pas une vérification du dataset.** La commande `hydrozero data verify` recalcule effectifs, en-têtes, types, doublons et dimensions sur les fichiers **réellement téléchargés**, et écrit le résultat dans `docs/data_card.md`. Toute divergence est consignée et le README est corrigé.
+| Split | Images | Usage |
+|---|---:|---|
+| Train | 10 187 | Apprentissage |
+| Validation | 1 680 | Sélection et suivi pendant l'entraînement |
+| Test officiel | 2 000 | Évaluation du benchmark |
 
-### Organisation attendue
+Le manifeste indique qu'aucun label de train n'est partagé avec la validation et que 1 568 images de test ont un label présent dans le train officiel. Selon la définition des labels « vus », les nombres d'images de test sont différents :
+
+| Définition d'un index vu | Vus | Inédits |
+|---|---:|---:|
+| Label présent dans `train.csv` seulement | 1 342 | 658 |
+| Label présent dans `train.csv` ou `val.csv` (définition du rapport Wheel CNN) | 1 568 | 432 |
+
+La seconde ligne correspond au champ `test_images_with_label_seen_in_train_official` du manifeste. Ces chiffres comptent les images de test dont le label appartient à l'ensemble indiqué.
+
+### Organisation des données
 
 ```text
 data/
 ├── raw/          # dataset d'origine (NON versionné)
 ├── processed/    # images prétraitées / redimensionnées (non versionné)
 ├── splits/       # train.csv, val.csv, test.csv + manifeste (versionnés)
-└── tags.csv      # tags de difficulté (versionné)
+└── ...
+notebooks/
+└── data/
+    ├── tags.csv
+    ├── tags_thresholds.json
+    └── tags_distribution.csv
 ```
 
 ### Format des CSV de splits
@@ -270,31 +257,23 @@ df = pd.read_csv("data/splits/train.csv", dtype={"label": str}, keep_default_na=
 assert df["label"].str.fullmatch(r"[0-9]{5}").all()
 ```
 
-### Format de `tags.csv`
+### Tags de difficulté
 
-| Colonne | Type | Description |
-|---|---|---|
-| `image_path` | str | même chemin relatif que dans les splits |
-| `blur`, `glare`, `half_digit`, `low_contrast`, `aligned`, `occluded` | 0 / 1 / vide | une colonne par condition |
-| `source` | str | `dataset`, `auto` ou `manual` |
+Le fichier présent est `notebooks/data/tags.csv`; il contient `name`, `split`, `label`, `blur`, `low_contrast`, `glare`, `dark` et `half_digit`. Les seuils des tags automatiques sont consignés dans `notebooks/data/tags_thresholds.json`; la distribution par split figure dans `notebooks/data/tags_distribution.csv`.
 
-- Importer **en priorité** les étiquettes officielles compatibles (ex. `half-word` → `half_digit`, *après vérification de la définition*).
-- Compléter par des heuristiques (variance du Laplacien, pixels saturés, contraste). Une valeur **inconnue reste vide, pas `0`**.
-- Vérifier manuellement les tags ambigus et un échantillon des tags automatiques ; **geler les règles avant l'évaluation finale**. Les groupes peuvent se chevaucher.
+Les tags `blur`, `low_contrast`, `glare` et `dark` sont obtenus par seuils calculés sur le train. `half_digit` est renseigné manuellement pour un échantillon de 300 images; les cases vides signifient « non annoté ». La taxonomie et ses limites sont documentées dans [`data/splits/tags.md`](data/splits/tags.md).
 
 ### Séparation train / validation / test
 
-| Ensemble | Effectif prévu* | Rôle |
+| Ensemble | Effectif | Rôle |
 |---|---:|---|
-| Train interne (85 % du train officiel) | ≈ 10 087 | Apprentissage |
-| Validation (15 % du train officiel) | ≈ 1 780 | Sélection, calibration, seuils |
+| Train | 10 187 | Apprentissage |
+| Validation | 1 680 | Sélection et suivi |
 | **Test officiel** | 2 000 | **Évaluation finale uniquement** |
 
-\* Indicatif, sous réserve de la vérification ci-dessus.
-
-- Seed fixée ; **manifeste et contrôles d'intégrité** des splits.
-- Si identifiants de compteur / session / doublons sont détectables : pas de recouvrement train/validation (regroupement), recouvrement avec le test **signalé**, jamais corrigé silencieusement.
-- Augmentations **uniquement sur le train** ; statistiques de normalisation apprises sur le train.
+- Le manifeste fixe le seed à `42`, le ratio de validation à `0.15` et donne les SHA-256 des trois fichiers CSV.
+- Les labels uniques de train et validation ne se recouvrent pas (`train_val_shared_labels: 0`).
+- Les augmentations configurées pour l'entraînement sont appliquées aux échantillons de train; l'évaluation lit les images sans entraînement.
 - **Règle d'or : le test officiel ne sert ni à choisir un modèle, ni un hyperparamètre, ni un seuil.**
 - *Validation externe (option)* : échantillon de compteurs marocains **autorisés**, index doublement vérifiés, sans données personnelles, jamais utilisé pour le réglage.
 
@@ -320,37 +299,41 @@ Les augmentations **préservent le label** : pas de miroir horizontal ni de tran
 
 ## 6. Architecture du dépôt
 
-### Structure actuelle
-
-Le dépôt utilise les imports `src.…` et des commandes Python par module ; il
-n'expose pas de CLI installée nommée `hydrozero`.
+Le dépôt utilise les imports `src.…` et des commandes Python par module; il n'expose pas de CLI installée nommée `hydrozero`.
 
 ```text
 HydroZero/
-├── app/                 # interface Streamlit, API mobile et clients de prédiction
-├── configs/             # configurations YAML des lecteurs et évaluations
-├── data/                # dataset local et splits générés (non versionnés)
-├── docs/                # documentation d'expérience, interface et API
-├── mobile/              # client Flutter consommant le même contrat HTTP
-├── models/              # checkpoints ; certains anciens poids CRNN sont déjà suivis par Git
-├── notebooks/           # exploration et préparation des données
+├── app/                    # application Streamlit, pages UI, clients et API HTTP
+│   └── ui/                 # Smart Scan, historique, laboratoires et navigation
+├── artifacts/              # artefacts d'interface et de démonstration
+├── configs/                # configurations YAML des lecteurs et évaluations
+├── data/
+│   ├── processed/          # données traitées
+│   ├── raw/                # données source locales
+│   └── splits/             # CSV et manifeste versionnés
+├── docs/                   # documentation du modèle, API et interface
+├── experiments/            # résultats et checkpoint Wheel CNN
+├── mobile/
+│   ├── lib/                # application Flutter et client HTTP
+│   └── test/               # tests Flutter
+├── models/                 # checkpoints CRNN, CNN, ViT et Wheel CNN suivis par Git
+├── notebooks/              # EDA, préparation, entraînement et benchmark
+│   └── data/               # tags et distributions
+├── report/
+│   └── benchmark/          # synthèse, prédictions, robustesse et confiance
 ├── src/
-│   ├── data/            # dataset, splits et augmentations
-│   ├── detection/       # détecteur facultatif et recadrage
-│   ├── evaluation/      # métriques, analyse d'erreurs et protocoles
-│   ├── inference/       # MeterReadingPipeline et API HTTP
-│   ├── models/          # lecteurs CNN, CRNN, ViT et TrOCR
-│   ├── postprocessing/  # format, confiance et cohérence des roues
-│   ├── preprocessing/   # transformations d'images
-│   └── training/        # entraînement et pertes
-└── tests/               # tests unitaires et d'intégration
+│   ├── data/               # dataset, splits et augmentations
+│   ├── detection/          # détection facultative et recadrage
+│   ├── evaluation/         # métriques, benchmark et analyse d'erreurs
+│   ├── inference/          # pipeline et API HTTP
+│   ├── models/             # lecteurs classiques, CNN, CRNN, ViT et TrOCR
+│   ├── postprocessing/     # format, confiance et cohérence des roues
+│   ├── preprocessing/      # transformations d'images
+│   └── training/           # entraînement et analyses associées
+└── tests/                  # tests Python unitaires et d'intégration
 ```
 
-Les données brutes et le checkpoint ResNet18 retenu sont locaux et ne sont pas
-commités. Le dépôt contient déjà deux anciens checkpoints CRNN et l’artefact
-expérimental `experiments/wheel_cnn.pt` ; ne pas ajouter de nouveaux poids
-entraînés. Le chemin et checksum du CNN retenu figurent dans
-[`docs/cnn-multihead-strong.md`](docs/cnn-multihead-strong.md).
+Les cinq checkpoints listés dans `models/` et `experiments/wheel_cnn.pt` sont suivis par Git. Les données brutes ne le sont pas. Les scripts d'entraînement et d'évaluation se trouvent dans `src/training/` et `src/evaluation/`; les notebooks apportent aussi des expériences qui ne sont pas toutes reproductibles par une commande CLI.
 
 ---
 
@@ -360,26 +343,24 @@ entraînés. Le chemin et checksum du CNN retenu figurent dans
 
 ```mermaid
 flowchart TD
-    A[Photo recadrée des cinq roues] --> B[Décodage RGB et redimensionnement]
-    B --> C[CNN multi-têtes]
-    C --> D[Format 5 chiffres et cohérence des roues]
-    D --> E[Proposition + cinq scores bruts]
-    E --> F[Confirmation, correction ou rejet humain]
-    A -. "API multipart /predict" .-> G[Serveur HTTP local]
-    G --> B
+    A[Photo ou image importée] --> B[Recadrage manuel dans l'application]
+    B --> C[Décodage RGB]
+    C --> D[Détecteur facultatif si configuré]
+    D --> E[Prétraitement et redimensionnement du lecteur]
+    E --> F[Modèle disponible]
+    F --> G[Normalisation du format et cohérence des roues]
+    G --> H[Lecture et scores bruts]
+    H --> I[État de vérification dans l'interface]
+    I --> J[Confirmation ou correction humaine]
+    J --> K[Historique de session ou stockage mobile local]
+    B -. "API HTTP" .-> E
 ```
 
-`MeterReadingPipeline` accepte une image RGB, la redimensionne selon le YAML,
-exécute le lecteur, vérifie que la sortie contient cinq chiffres, applique la
-règle prudente de transition des roues et calcule la moyenne des cinq scores.
-Le champ `confidence` n'est **pas calibré** et ne représente pas la probabilité
-que toute la lecture soit correcte.
+`MeterReadingPipeline` lit l'image, applique le prétraitement configuré, exécute le lecteur, passe sa sortie par `format_reading` et applique la règle de cohérence des roues. Cette normalisation complète à gauche les chaînes numériques de moins de cinq chiffres. Le score global est la moyenne géométrique des scores par chiffre; il n'est pas calibré.
 
-Pour ce CNN, l'entrée attendue est un recadrage des cinq roues (les images
-source font 60×200) ; le modèle utilise 48×160. Aucun détecteur de cadran
-entraîné n'est livré. L'API HTTP partage les routes `/health`, `/models` et
-`/predict` avec le client mobile ; son contrat et son lancement sont décrits
-dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
+Dans Streamlit, les états enregistrés sont `pending`, `verified` et `corrected`. L'interface affiche un avertissement si le plus faible des cinq scores est inférieur à `0.60`; ce seuil est expérimental et ne constitue pas un statut probabiliste. L'application mobile conserve également la lecture et la décision localement. Le recadrage de l'afficheur est manuel; le détecteur ne peut être utilisé que s'il est configuré avec des poids, qui ne sont pas livrés.
+
+Le modèle CNN multi-têtes évalué reçoit un recadrage RGB redimensionné en `48×160`; le Wheel CNN redimensionne en `60×200` puis découpe cinq cases. L'API de [`src/inference/api.py`](src/inference/api.py) expose `/health`, `/models` et `/predict`. L'API mobile et ses formats sont également décrits dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
 
 ---
 
@@ -387,66 +368,24 @@ dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md
 
 ## 8. Modèles et méthodologie
 
-### Familles principales et variante CNN par roue (P0)
+### Modèles implémentés et évalués
 
-Le choix final est **décidé par les essais**, sans favori présumé.
-
-| ID | Famille | Principe | Intérêt / limite attendue |
+| Modèle | Principe, entrée et sortie | Paramètres et fichier de poids du benchmark | Configuration et entraînement |
 |---|---|---|---|
-| **M1** | **Classique** | Segmentation en 5 cases (zones fixes ou profils de projection) → HOG (± LBP) → SVM / RF / kNN | Baseline interprétable ; fragile aux transitions et reflets |
-| **M2** | **OCR prêt à l'emploi** | Tesseract et/ou EasyOCR, liste blanche `0-9` | Plancher sans entraînement ; longueur de sortie non garantie |
-| **M3** | **CNN multi-têtes** | Image entière → backbone (ResNet18 par défaut ; MobileNetV3 / EfficientNet-B0 en variante) → **5 têtes softmax à 10 classes** | Sortie de longueur fixe ; probabilités par position natives |
-| **M3-W** | **CNN partagé par roue + orientation** | Un petit CNN partagé lit les cinq cases de 40×60 ; l’inférence compare les orientations droite et retournée de 180° | Variante expérimentale ; scores bruts non calibrés |
-| **M4** | **CRNN + CTC** | CNN + BiLSTM + perte CTC, décodage glouton / beam | Sans segmentation explicite ; risque sur chiffres répétés |
+| **CRNN 5 chiffres (CTC)** | Image en niveaux de gris `32×128`; CNN puis BiLSTM; sortie séquentielle avec 10 chiffres et le symbole blank, décodage CTC en chaîne. | 8.188555 M paramètres; `32.791361` Mo. | Configuration existante : `configs/crnn_ctc.yaml`; commande CLI de cette configuration : `uv run python -m src.training.train --config configs/crnn_ctc.yaml`. Le benchmark utilise le checkpoint legacy `models/CRNN_CTC_meilleur.pt`; la commande qui reproduit exactement ce checkpoint est **À COMPLÉTER**. |
+| **CNN multi-têtes (ResNet18)** | Image RGB `48×160`; ResNet18 et cinq têtes, chacune classant un chiffre parmi 10 classes; sortie de cinq chiffres. | 11.202162 M paramètres; `44.897987` Mo. | Configuration : `configs/cnn_multihead_strong_aspect_40ep.yaml`; entraînement : `uv run python -m src.training.train --config configs/cnn_multihead_strong_aspect_40ep.yaml`. |
+| **Wheel CNN** | Image redimensionnée en niveaux de gris `60×200`, découpée en cinq cases `60×40`; petit CNN partagé, lecture dans les orientations normale et retournée de 180°; cinq classes de chiffre. | Largeur 16; 0.358026 M paramètres; `1.446088` Mo. | `configs/wheel_cnn.yaml` décrit l'adaptateur d'inférence. Entraînement CLI : `uv run python -m src.training.train_wheel --splits data/splits --out experiments/wheel_cnn.pt` (4 rounds, 6 époques par round, batch 128, seed 42 par défaut). |
+| **ViT multi-têtes (pooling zones)** | RGB `64×224`; backbone `vit_small_patch16_224`; grille de patchs agrégée en cinq zones horizontales, une tête à 10 classes par position. | 21.684914 M paramètres; `86.807781` Mo. | **À COMPLÉTER** pour la configuration et la commande reproduisant ce checkpoint avec pooling « zones ». `configs/vit_multihead.yaml` et `ViTMultiHeadReader` entraînent/utilisent le mean pooling, pas le pooling du checkpoint évalué. |
 
-*Pas de modèle « favori » avant résultats : les avantages attendus ci-dessus sont des hypothèses à confirmer ou infirmer.*
+Les quatre lignes ont été évaluées sur le même test à cinq chiffres. Les lecteurs HOG-SVM, TrOCR et d'autres variantes ViT sont aussi présents dans `src/`, mais leurs résultats ne figurent pas dans ce benchmark commun. Le checkpoint ViT mesuré avec pooling « zones » ne doit pas être confondu avec le `ViTMultiHeadReader` du code d'inférence, qui fait un mean pooling des jetons de patch.
 
-### Points de mise en œuvre
+### Règle de cohérence des roues
 
-- **M1** : l'hypothèse de découpage régulier est vérifiée à l'EDA ; classifieurs comparés sur validation.
-- **M2** : la sortie brute est conservée telle quelle ; pas de `zfill`. Une variante à décodage contraint à 5 chiffres, si étudiée, est un modèle **distinct** dans le benchmark.
-- **M3** : perte = somme (ou moyenne) des cinq entropies croisées ; pré-entraînement ImageNet puis affinage ; ablation avec/sans pré-entraînement.
-- **M4** : encoder les chiffres **sans convertir l'index en entier** ; symbole *blank* distinct des dix chiffres ; résolution temporelle suffisante pour les chiffres répétés ; tester le cas `00000`/`11111`.
+`apply_rollover_consistency` corrige certaines séquences au voisinage d'une transition `9→0` quand les scores par chiffre satisfont les seuils codés. Le pipeline applique cette règle après `format_reading`; il ne conserve pas de champ `alternative_text` dans sa réponse. Cette règle ne garantit pas une lecture correcte et son effet dépend de la convention d'annotation.
 
-### Extensions facultatives (P2, après le MVP)
+### Entraînement et évaluation constatés
 
-| ID | Extension | Quand l'ouvrir |
-|---|---|---|
-| **E1** | ViT-Small multi-têtes (fine-tuning, gel progressif ou LoRA ; taille non carrée avec interpolation des positions) | Si M1–M4 sont évalués et la marge disponible |
-| **E2** | TrOCR-small (tokens autorisés et longueur de séquence contrôlés) | Idem |
-| **E3** | YOLO : localisation de l'afficheur sur photo entière (masques → boîtes) | Prolongement du sujet |
-| **E4** | Régression circulaire `(sin θ, cos θ)` avec `θ = 2π·d/10` pour le dernier chiffre | Exploratoire ; ne donne pas un angle physique réel sans annotation adaptée |
-
-### Règle de cohérence des roues (expérience P1)
-
-Sur un compteur mécanique, la roue de poids faible entraîne la suivante : près d'une transition `9→0`, la roue voisine peut être entre deux chiffres. Une règle de retenue peut aider, mais **ne garantit pas** une lecture correcte (photo ambiguë, convention d'annotation des demi-chiffres). Donc :
-
-1. **Conserver la prédiction originale** (`text`).
-2. Calculer la proposition corrigée **séparément** (`alternative_text`).
-3. Si les deux lectures restent ambiguës → `review_required`.
-4. **Comparer avec et sans la règle** (ablation) avant de l'adopter ; toute modification est signalée, jamais silencieuse.
-
-### Entraînement et équité de comparaison
-
-| Élément | Choix |
-|---|---|
-| Optimiseur | AdamW, planificateur cosinus |
-| Seeds | ≥ 3 par modèle final (moyenne ± écart-type) |
-| Budget de recherche | Comparable entre modèles (même nombre d'essais d'hyperparamètres) |
-| Sélection | Architecture, hyperparamètres et checkpoints **sur validation** |
-| Suivi | CSV/JSON dans `experiments/` (TensorBoard optionnel) |
-
-### Critère de choix de la solution finale
-
-Pondérations **fixées avant les essais** (pas ajustées après coup), consignées dans `docs/adr/0001-choix-modele.md` :
-
-| Critère | Poids |
-|---|---|
-| Exact match (validation) | 40 % |
-| Robustesse (par tag et dégradations) | 25 % |
-| Qualité de la confiance (calibration, risque-couverture) | 15 % |
-| Coût (latence CPU, taille) | 10 % |
-| Simplicité / explicabilité | 10 % |
+Le benchmark contient un checkpoint par architecture; il ne constitue donc pas une estimation multi-seed. Les configurations définissent les options de chaque entraînement, mais elles ne sont pas toutes identiques aux scripts/notebooks ayant produit les checkpoints du benchmark. L'architecture, le pooling et la provenance exacte doivent être distingués avant de prétendre reproduire un résultat.
 
 ---
 
@@ -454,47 +393,27 @@ Pondérations **fixées avant les essais** (pas ajustées après coup), consign�
 
 ## 9. Confiance et validation humaine
 
-Le CNN utilisé actuellement fournit cinq scores softmax bruts et leur moyenne ;
-ils ne sont pas calibrés et ne donnent pas une probabilité fiable de lire
-**l'index complet** correctement. La calibration commune décrite ci-dessous
-reste une étape future, à ajuster sur validation puis à geler avant le test.
+Les lecteurs produisent des scores bruts par position. Le pipeline calcule un score global par moyenne géométrique, mais ni ce score ni les scores softmax ne sont calibrés en probabilité que **l'index complet** soit correct. Le benchmark mesure leur comportement par AURC et ECE; ces diagnostics ne constituent pas une calibration appliquée.
 
-### Scores bruts à étudier
+### État de la confiance et de la décision
 
-| Famille | Score brut |
+| Élément | Implémentation constatée |
 |---|---|
-| M1 HOG-SVM | Scores de décision ou probabilités calibrées par chiffre |
-| M2 OCR | Confiance du moteur si disponible, sinon absence de score → `review_required` |
-| M3 CNN multi-têtes | Minimum, moyenne ou produit des probabilités des chiffres proposés |
-| M4 CRNN-CTC | Probabilité de la séquence décodée (calcul CTC) ; normalisation à évaluer |
+| Score renvoyé | Score brut du modèle et scores par chiffre lorsque disponibles |
+| Score global du pipeline | Moyenne géométrique des scores par chiffre |
+| Avertissement de vérification | L'interface Streamlit avertit si le score minimum parmi les chiffres est inférieur à `0.60` |
+| États de l'application | `pending`, `verified` et `corrected` |
+| Calibration probabiliste commune | Prévue, non implémentée |
 
-Le produit des probabilités n'est **pas** automatiquement calibré (pas d'hypothèse d'indépendance des erreurs).
+Le seuil `0.60` est expérimental; il n'a pas été calibré et ne donne pas une garantie de risque sélectif. L'API ne renvoie pas les états humains de Streamlit comme statut d'inférence.
 
-### Procédure de calibration commune
+### Validation humaine et traçabilité
 
-1. Calculer pour chaque image de **validation** : sortie, exactitude de l'index complet (cible `1/0`), score brut selon plusieurs agrégations (min, moyenne, produit).
-2. Calibrer le score vers `P(index exact)` : **régression logistique** ou **isotonique** (selon l'effectif) ; *temperature scaling* testé aussi sur les logits des modèles à têtes.
-3. Choisir l'agrégation et la méthode **sur validation** (ECE, Brier au niveau de l'index).
-4. Si la validation est trop petite pour séparer calibration et seuil : prédictions *out-of-fold*.
-5. **Geler** méthode et seuil avant d'ouvrir le test.
+Streamlit conserve la proposition initiale, les scores, la correction éventuelle et la décision dans l'historique en mémoire de session; l'historique est borné et perdu au redémarrage du serveur. L'application Flutter conserve son historique localement sur l'appareil. Les deux parcours permettent de confirmer ou corriger une lecture. Il n'existe pas de validation automatique pour la facturation.
 
-### Politique de décision
+### Cohérence métier
 
-| Statut | Condition | Action |
-|---|---|---|
-| `invalid` | Format incorrect, image inexploitable, aucune proposition | Nouvelle photo ou saisie manuelle |
-| `review_required` | Format valide mais confiance < τ, score indisponible, chiffre ambigu, ou incohérence | Vérification approfondie, case douteuse surlignée |
-| `proposed` | Format valide et confiance ≥ τ | Confirmation rapide par l'agent |
-
-Le seuil τ est fixé sur validation pour un **risque sélectif cible** (valeur choisie et justifiée dans l'ADR), jamais sur le test. **Aucun statut ne correspond à une facturation automatique.**
-
-### Cohérence métier (P2, avec historique)
-
-Calculer une consommation uniquement à partir d'index validés et comparables. Un index décroissant peut signaler un changement de compteur, un passage à zéro ou une erreur ; une hausse inhabituelle **ne prouve pas** une fuite. Les calculs numériques ne sont réalisés qu'**après validation du format**, sans écraser l'index original.
-
-### Traçabilité (P1)
-
-Journal local : identifiant fictif ou pseudonymisé, date, référence de photo, **sortie brute**, index proposé, confiances, statut, décision humaine (confirmation vs correction), index final, version du modèle. La prédiction initiale n'est jamais écrasée.
+La règle codée de cohérence des roues modifie la chaîne de lecture dans le pipeline selon des seuils sur les scores. Elle ne renvoie pas simultanément la lecture brute et une alternative. L'historique de consommation et les alertes sur les index restent prévus et ne sont pas implémentés.
 
 ---
 
@@ -502,18 +421,16 @@ Journal local : identifiant fictif ou pseudonymisé, date, référence de photo,
 
 ## 10. Protocole expérimental et métriques
 
-Ce protocole décrit la cible méthodologique. L'expérience CNN actuellement
-reproduite est un entraînement unique ; les intervalles multi-seed, calibration
-et comparaison complète restent à produire.
+Le benchmark enregistré compare quatre lecteurs sur les 2 000 images du test commun à cinq chiffres. Les checkpoints comparés sont des entraînements uniques; le dépôt ne fournit pas de comparaison multi-seed.
 
 ### Protocole
 
 1. Splits figés ([§5](#donnees)) ; mêmes images, mêmes règles d'évaluation, mêmes sorties brutes pour tous.
 2. Hyperparamètres, checkpoints, calibration et seuils : **validation uniquement**.
 3. Test officiel : évalué **une fois** par configuration finale gelée.
-4. ≥ 3 seeds ; **IC 95 % par bootstrap** sur l'exact match.
-5. Comparaison de deux systèmes : **test de McNemar** sur les décisions exact/incorrect appariées par image (version exacte si peu de discordances), systèmes et agrégation figés avant le test. Un vote multi-seeds est un **ensemble** dont on mesure le coût réel.
-6. Consigner matériel, résolution, versions de bibliothèques, batch, seeds, temps d'entraînement, budget de recherche.
+4. Les IC 95 % du rapport sont calculés par bootstrap, 10 000 tirages, seed `42`.
+5. Les comparaisons appariées sont documentées dans le test de McNemar enregistré.
+6. Le rapport indique CPU seul; les latences du benchmark ont été mesurées à un thread CPU, image par image après échauffement.
 
 ### Métriques principales (exigence du sujet)
 
@@ -524,18 +441,9 @@ et comparaison complète restent à produire.
 | **CER** | Σ distances de Levenshtein / Σ longueurs des références. Sortie absente = chaîne vide. Peut dépasser 100 %. |
 | **Taux de format invalide** | Sorties hors `[0-9]{5}` / N |
 
-### Métriques de fiabilité (P1)
+### Fiabilité et robustesse mesurées
 
-| Métrique | Définition |
-|---|---|
-| **Couverture** | Lectures `proposed` / N |
-| **Risque sélectif** | Lectures incorrectes parmi les `proposed` / nombre de `proposed` (indéfini si couverture nulle) |
-| **EM parmi les propositions** | Exactitude restreinte aux `proposed` |
-| **Erreurs acceptées sur l'ensemble** | `proposed` incorrectes / N |
-| **Taux de vérification approfondie** | 1 − couverture (invalides inclus) |
-| **ECE, Brier** | Calibration au niveau de l'index ; diagramme de fiabilité |
-
-> Ne pas confondre EM global, EM parmi les propositions et taux d'acceptation : **les rapporter ensemble**. La décision humaine finale ne masque jamais les erreurs du modèle dans le benchmark.
+Le rapport contient AURC, ECE, courbes risque-couverture/calibration et test de McNemar. La robustesse est évaluée sur 1 000 images au moyen de 10 perturbations synthétiques, chacune à trois niveaux. Il s'agit de mesures sur le test et non d'une calibration des sorties utilisée en production.
 
 ### Métriques secondaires d'analyse
 
@@ -543,15 +451,11 @@ et comparaison complète restent à produire.
 
 ### Coût et latence
 
-Même CPU, batch 1, après échauffement ; distinguer inférence seule et pipeline de bout en bout ; rapporter **médiane et p95**.
+Les latences du tableau de benchmark sont des mesures CPU à un thread, une image à la fois après échauffement. Elles décrivent l'expérience enregistrée et dépendent de son environnement matériel et logiciel.
 
-### Ablations (un facteur à la fois)
+### Détails du banc de robustesse
 
-Prétraitement (brut / CLAHE / redressement) · augmentations · pré-entraînement · règle de cohérence · calibration · variante à décodage contraint.
-
-### Banc de robustesse (P1)
-
-Dégradations synthétiques à **sévérité croissante** sur le test (flou gaussien / de bougé, bruit, sur/sous-exposition, reflet, rotation, JPEG, réduction de résolution), appliquées de façon déterministe : courbe **EM vs sévérité** par modèle. Les modèles ne sont pas réentraînés sur ces dégradations de test.
+Le fichier [`robustesse.csv`](report/benchmark/robustesse.csv) enregistre les scores par perturbation et niveau : flou, assombrissement, surexposition, contraste réduit, rotation, bruit gaussien, compression JPEG, marges ajoutées, rognage serré et basse résolution. Les perturbations sont synthétiques; ce test n'est pas une évaluation sur des photos de terrain indépendantes.
 
 ---
 
@@ -559,31 +463,29 @@ Dégradations synthétiques à **sévérité croissante** sur le test (flou gaus
 
 ## 11. Analyse des cas difficiles
 
-Le sujet demande d'**analyser les relevés** et de **décrire les différentes situations de lecture**. Chaque image reçoit des tags ([§5](#donnees)) ; la taxonomie est documentée dans `docs/taxonomy.md`.
+Les tags d'images sont enregistrés dans `notebooks/data/tags.csv`; leurs définitions et limites sont détaillées dans [`data/splits/tags.md`](data/splits/tags.md). Les tags se chevauchent et `half_digit` n'est renseigné que sur un échantillon de 300 images.
 
 ### Taxonomie des situations
 
 | Situation | Tag associé | Difficulté | Pistes |
 |---|---|---|---|
-| Chiffres alignés, nets | `aligned` | Cas nominal | Référence de performance |
+| Chiffres nets | Aucun tag dédié | Cas nominal | Comparaison avec les images dégradées |
 | **Zéros initiaux** (`00xyz`) | *(dérivé du label)* | Perte du zéro en sortie | Test de format, comparaison des conventions de sortie |
-| **Demi-chiffre / transition** | `half_digit` | Étiquette ambiguë, roue entre deux valeurs | Convention d'annotation, règle de retenue (alternative séparée) |
+| **Chiffre partiellement visible** | `half_digit` | Annotation partielle; peut inclure chiffre coupé ou transition | Lire selon la définition prudente du tag |
 | **Reflets** | `glare` | Occultation locale | Contraste local, reflets synthétiques |
 | **Flou** | `blur` | Perte de contours | Flou en augmentation |
 | **Faible contraste** | `low_contrast` | Chiffres peu visibles | CLAHE, contraste |
-| **Occultation** (saleté, buée) | `occluded` | Information partielle | Rejet, nouvelle photo |
-| **Inclinaison / recadrage imparfait** | *(manuel)* | Désalignement | Redressement |
+| **Image sombre** | `dark` | Faible luminosité moyenne | Comparaison selon le tag |
+| **Inclinaison / recadrage imparfait** | Pas de tag présent dans le fichier | Désalignement | Non mesuré par les tags actuels |
 
-### Éléments à produire
+### Artefacts d'analyse disponibles
 
-- EM et **effectifs** par tag (les tags se chevauchent : **ne pas additionner** les effectifs).
-- Matrices de confusion **par position** (paires attendues à vérifier : `1↔7`, `3↔8`, `5↔6`, `0↔8`).
-- Par erreur : image (si autorisée), index attendu, **sortie brute**, proposition, score, tags, type d'erreur.
-- Galerie de réussites et d'échecs représentatifs.
-- **Erreurs de forte confiance** : combien sont silencieuses (acceptées à tort) ?
-- Discussion : erreurs corrigibles (données, prétraitement) vs irréductibles (information absente).
+- Les fichiers CSV de prédictions conservent la référence, la sortie, le score et le résultat par image pour chaque modèle évalué.
+- [`images_difficiles.png`](report/benchmark/images_difficiles.png) fournit une galerie d'exemples difficiles; [`precision_position.png`](report/benchmark/precision_position.png) compare la précision des cinq positions.
+- [`tests_mcnemar.csv`](report/benchmark/tests_mcnemar.csv) consigne les comparaisons appariées.
+- Le dépôt ne contient pas de tableau de métriques complet par tag dans `report/benchmark/`; une telle analyse reste **À COMPLÉTER**.
 
-> Les cartes d'attention / Grad-CAM, si utilisées, sont une **aide d'exploration**, pas une preuve causale de l'erreur.
+Les images de test peuvent être soumises à des restrictions de diffusion; la galerie ne constitue pas une autorisation de republier les images du dataset.
 
 ---
 
@@ -591,44 +493,44 @@ Le sujet demande d'**analyser les relevés** et de **décrire les différentes s
 
 ## 12. Résultats expérimentaux
 
-Les résultats ci-dessous concernent le checkpoint ResNet18 aspect-preserving
-`cnn_multihead_strong_aspect_40ep`. Ils ne constituent pas encore un benchmark
-comparatif entre toutes les méthodes.
+Le rapport daté du 22 décembre 2026 compare quatre modèles sur le test officiel commun de 2 000 images à cinq chiffres. Les intervalles à 95 % proviennent de 10 000 tirages bootstrap avec seed `42`. Les positions sont calculées depuis les CSV de prédictions; les séquences CRNN dont la longueur n'est pas cinq comptent comme incorrectes à chaque position.
 
-| Split | Exemples | Exact match | Exactitude par chiffre | CER | Source / précaution |
-|---|---:|---:|---:|---:|---|
-| Validation | 1 680 | **79,88 %** | **94,87 %** | **5,06 %** | Reproduit localement ; meilleur checkpoint sélectionné à l'époque 37/40 sur validation |
-| Test officiel | 2 000 | **93,50 %** | **98,58 %** | **1,38 %** | Résultat consigné depuis Colab ; pas recalculé lors de la validation locale décrite ici |
+| Modèle | Exactitude séquence | IC 95 % | Précision positions 1 / 2 / 3 / 4 / 5 | CER | Latence CPU (ms) | Taille fichier (Mo) |
+|---|---:|---:|---|---:|---:|---:|
+| Wheel CNN | 98,70 % | [98,15 %, 99,20 %] | 99,85 % / 99,75 % / 99,50 % / 99,60 % / 98,95 % | 0,42 % | 18,92022550009642 | 1,446088 |
+| ViT multi-têtes | 98,35 % | [97,75 %, 98,90 %] | 99,80 % / 99,80 % / 99,80 % / 99,75 % / 98,85 % | 0,37 % | 74,98213450003277 | 86,807781 |
+| CRNN 5 chiffres | 97,55 % | [96,85 %, 98,20 %] | 99,15 % / 99,10 % / 99,10 % / 99,10 % / 97,65 % | 0,51 % | 48,984685999926114 | 32,791361 |
+| CNN multi-têtes | 93,50 % | [92,40 %, 94,60 %] | 99,45 % / 99,25 % / 99,40 % / 98,90 % / 95,90 % | 1,38 % | 26,875463999999738 | 44,897987 |
 
-Le checkpoint a été sélectionné selon l'exact match de validation, avec la
-perte de validation en départage. Les métriques du test officiel ont été
-rapportées après le gel de cette sélection et n'ont pas servi à choisir le
-checkpoint. Il s'agit d'un seul entraînement : aucun écart-type multi-seed ou
-intervalle de confiance n'est revendiqué.
+Sources : [`synthese.csv`](report/benchmark/synthese.csv), les quatre CSV de prédictions et le [rapport complet](report/benchmark/rapport_benchmark.md). Le benchmark mesure une graine et un checkpoint par modèle; les résultats ne donnent pas de variance inter-graine.
 
-**Artefact :** `models/cnn_multihead_strong_aspect_40ep.pt` (local, non
-versionné). SHA-256 :
-`875d4b12b1d7a7b9086df373dfb8169d0d8d8ac6b56e15b3489c959446937222`.
-Voir [`docs/cnn-multihead-strong.md`](docs/cnn-multihead-strong.md) pour le
-protocole et les détails de reproduction.
+### Robustesse
 
-Les résultats par difficulté, calibration et comparaison complète des
-modèles restent à établir. La lecture de l'exemple `train889.jpg` donnant
-`00029` est un test d'intégration, pas une métrique de performance.
+Le test de robustesse utilise 1 000 images, 10 perturbations synthétiques et trois niveaux par perturbation. Les colonnes résument la précision moyenne sur les perturbations et la chute relative consignées dans [`robustesse.csv`](report/benchmark/robustesse.csv).
 
-### Variante CNN partagée par roue (contribution intégrée de l’équipe)
+| Modèle | Précision moyenne perturbée | Chute relative |
+|---|---:|---:|
+| Wheel CNN | 83,17666666666665 % | 15,72779466396489 % |
+| ViT multi-têtes | 89,29666666666667 % | 9,066530889341473 % |
+| CRNN 5 chiffres | 85,84666666666666 % | 11,680384087791496 % |
+| CNN multi-têtes | 74,55333333333333 % | 19,92123165055497 % |
 
-`WheelCNNReader` segmente l’image recadrée en cinq cases, applique le même petit
-CNN à chaque case et compare les lectures dans les orientations droite et
-retournée. Les artefacts d’expérience consignent un exact match de validation
-de **93,10 %** (meilleur des quatre rounds) et un exact match de test officiel
-de **98,70 %** sur 2 000 images, dont 1 568 index vus et 432 index inédits.
-Ces chiffres proviennent de `experiments/wheel_cnn.json` et
-`experiments/wheel_cnn_test.json` ; ils n’ont pas été recalculés lors de la
-vérification locale de cette branche et ne constituent pas une comparaison
-contrôlée avec le ResNet18 ci-dessus. Le fichier `experiments/wheel_cnn.pt` est
-un checkpoint suivi par Git. L’interface de démonstration et l’API continuent
-de servir uniquement le ResNet18 vérifié.
+Ces nombres décrivent un sous-ensemble soumis à des perturbations synthétiques et ne mesurent pas la robustesse sur des photos de terrain indépendantes.
+
+### Scores de confiance
+
+Les scores sont non calibrés. AURC et ECE évaluent les scores produits; la couverture à 99 % correspond au seuil auquel la précision sélectionnée atteint au moins 99 % selon le calcul du rapport.
+
+| Modèle | AURC | ECE | Couverture à 99 % de précision |
+|---|---:|---:|---:|
+| CRNN 5 chiffres | 0,014719848725008942 | 0,010731963455676952 | 0,3195 |
+| CNN multi-têtes | 0,01052617110830317 | 0,04609605340361597 | 0,744 |
+| Wheel CNN | 0,0006044880481477611 | 0,041071064206957754 | 0,9935 |
+| ViT multi-têtes | 0,0009834387200468413 | 0,014780167549848486 | 0,9875 |
+
+### Analyse des erreurs
+
+Les prédictions image par image sont dans `report/benchmark/predictions_*.csv`; la galerie et la précision par position sont dans [`images_difficiles.png`](report/benchmark/images_difficiles.png) et [`precision_position.png`](report/benchmark/precision_position.png). Le test de McNemar est dans [`tests_mcnemar.csv`](report/benchmark/tests_mcnemar.csv). Une analyse chiffrée complète par tag de difficulté reste **À COMPLÉTER**.
 
 ---
 
@@ -640,36 +542,24 @@ de servir uniquement le ResNet18 vérifié.
 .\.venv-clean\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
 
-### Fonctionnalités disponibles et limites
+### Fonctionnalités présentes et prévues
 
-| Fonction | Priorité | Statut |
+| Fonction | Statut | Détail |
 |---|---|---|
-| Téléverser une photo ou choisir un exemple local | P0 | ✅ |
-| Afficher photo et lecture à cinq chiffres, zéros compris | P0 | ✅ |
-| Confirmer, corriger ou rejeter une proposition ; journal de session | P0 | ✅ |
-| Lire via le pipeline Python local ou l'API HTTP partagée | P0 | ✅ |
-| Comparer plusieurs modèles entraînés depuis l'interface | P1 | 🟨 Les modèles sans poids affichent leur indisponibilité |
-| Mode lot avec export CSV | P1 | ⬜ |
-| Cartes d'attention ViT | P1 | 🟨 Dépend d'un checkpoint ViT disponible |
-| Localiser automatiquement le cadran d'une photo entière | P2 (E3) | ⬜ |
+| Importer une image, utiliser la caméra et régler le recadrage | Implémentée | Smart Scan Streamlit; capture et outil de recadrage Flutter |
+| Choisir un modèle disponible et lancer une inférence | Implémentée | Lecteur local ou API; les checkpoints absents sont signalés |
+| Afficher la proposition, les scores bruts et le temps mesuré | Implémentée | Le score est non calibré |
+| Confirmer ou corriger les cinq chiffres | Implémentée | La lecture initiale est conservée à côté de la décision |
+| Consulter, filtrer et exporter l'historique | Implémentée | Streamlit: mémoire de session, export CSV/HTML; mobile: stockage local |
+| Comparer les modèles disponibles | Implémentée | Pages d'exploration Streamlit et comparaison des modèles API dans l'application mobile |
+| Détecter automatiquement l'afficheur dans une photo entière | Prévue | Le recadrage actuel est manuel; aucun poids de détecteur n'est livré |
+| Calibration probabiliste commune | Prévue | AURC/ECE sont calculés dans le benchmark, mais les scores ne sont pas calibrés |
 
-Le lecteur CNN présenté ici doit recevoir une image **déjà recadrée sur les
-cinq roues**. Si aucun checkpoint ou service d'inférence n'est disponible,
-l'application indique cette indisponibilité et n'invente aucune prédiction.
-Le compteur de la page d'accueil affiche un exemple d'inférence enregistré sur
-validation (`train889.jpg`, vérité terrain et prédiction `00029`), avec son modèle et
-son checkpoint identifiés dans le texte alternatif ; ce n'est pas une nouvelle inférence.
+Streamlit conserve les enregistrements en mémoire de session, avec une limite de 30 par session; ce stockage n'est pas durable. L'application Flutter persiste son historique sur l'appareil. La galerie Smart Scan utilise des exemples de validation; leurs labels sont cachés avant l'inférence.
 
-### Parcours de démonstration
+Le parcours d'inférence attend un recadrage de l'afficheur. Les pages Vision Lab, Model Arena, Stress Lab et Wheel Lab figurent dans l'application Streamlit; les modèles ou fonctions sans artefact requis sont indiqués comme indisponibles.
 
-1. Démarrer l'API locale, puis lancer Streamlit avec `HYDROZERO_API_URL` défini.
-2. Choisir une image recadrée des cinq roues et lancer la lecture.
-3. Contrôler les cinq chiffres proposés et confirmer, corriger ou rejeter.
-4. Expliquer que les scores sont bruts et que les photos entières ne sont pas
-   localisées automatiquement.
-
-Le contrat HTTP et le parcours de secours local sont décrits dans
-[`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
+Le contrat HTTP est décrit dans [`docs/frontend-prediction-adapter.md`](docs/frontend-prediction-adapter.md).
 
 ---
 
@@ -865,12 +755,16 @@ avant de proposer une Pull Request.
 
 ### Limites
 
-- **Domaine** : compteurs à cinq chiffres ; six chiffres, compteurs numériques ou conventions différentes hors MVP.
+- **Périmètre du benchmark** : les quatre résultats comparés concernent des lectures à cinq chiffres. Un modèle ViT distinct de l'API accepte cinq ou six positions, mais n'est pas le ViT à cinq têtes évalué ici.
 - **Généralisation** : images collectées à Hangzhou ; aucune garantie au Maroc sans validation externe.
 - **Images** : aucun algorithme ne récupère un chiffre réellement masqué ; en cas d'incertitude, nouvelle photo ou vérification humaine.
-- **Images déjà recadrées** : la robustesse sur photo entière dépend de la localisation (E3).
-- **Historique de consommation** : simulé tant qu'aucune donnée autorisée n'existe ; démonstration de principe seulement.
-- **Calibration** : peut se dégrader sous changement de distribution.
+- **Recadrage** : le flux courant demande un recadrage manuel; aucun détecteur entraîné n'est livré.
+- **ViT évalué** : le checkpoint du benchmark utilise un pooling « zones », alors que `ViTMultiHeadReader` fait un mean pooling. Cette différence empêche d'assimiler l'implémentation actuelle au checkpoint évalué.
+- **Confiance** : les scores ne sont pas calibrés; l'avertissement Streamlit sous `0.60` est expérimental.
+- **Variabilité** : une seule graine par modèle; les résultats ne mesurent pas la variance entre entraînements.
+- **Latence** : mesures CPU à un thread; elles dépendent de la machine et ne représentent pas nécessairement le temps complet de l'application.
+- **Robustesse** : mesurée sur 1 000 images avec perturbations synthétiques, pas sur un jeu de photos de terrain indépendantes.
+- **Historique de consommation** : aucun historique métier ni alerte de consommation n'est implémenté.
 
 ### Éthique, vie privée, sécurité
 
@@ -879,7 +773,7 @@ avant de proposer une Pull Request.
 | **Données personnelles** | Photos pouvant révéler adresse, identifiant, personnes : ne pas publier, supprimer les métadonnées (notamment GPS), pseudonymiser |
 | **Licences** | Vérifier séparément code, données, poids pré-entraînés, bibliothèques avant toute publication |
 | **Responsabilité** | Le prototype assiste la relève : n'émet aucune facture, ne valide aucun paiement, ne diagnostique aucune fuite |
-| **Décision automatisée** | Les cas `review_required` / `invalid` exigent une vérification humaine |
+| **Décision automatisée** | La lecture peut rester `pending`; la confirmation ou la correction humaine est une action distincte |
 | **Honnêteté scientifique** | Test verrouillé, IC, pas de sélection a posteriori ; données simulées toujours signalées |
 | **Application** | Valider type et taille des fichiers téléversés ; ne pas conserver les images sans autorisation |
 | **Déploiement réel** | Exigerait autorisations, contrôle d'accès, journalisation sécurisée, règles de conservation, validation terrain, suivi de dérive |
@@ -890,14 +784,13 @@ avant de proposer une Pull Request.
 
 ## 19. Roadmap et organisation de l'équipe
 
-Ce résumé suit le planning de quatre semaines du Gantt du projet. Le détail et les échéances à jour restent suivis dans le Gantt et les GitHub Issues.
-
-| Semaine | Travaux prévus dans le Gantt |
+| Domaine | État vérifié |
 |---|---|
-| 1 | Mise en place, EDA, splits et labels, protocole de métriques, HOG-SVM et conception UX/UI |
-| 2 | Tags et prétraitement, CNN/CRNN/ViT, interface web et tests de reproductibilité |
-| 3 | API d'inférence, calibration, analyse des erreurs et README |
-| 4 | Intégration web, évaluation test, benchmark CPU, présentation, répétition et rendu |
+| Splits, manifeste et tags du dataset | Implémentés et présents dans le dépôt |
+| Lecteurs CRNN, CNN multi-têtes, Wheel CNN et ViT | Implémentés; quatre checkpoints évalués dans le benchmark |
+| Évaluation, robustesse synthétique et mesures de confiance | Implémentées comme scripts/notebook et artefacts de résultats |
+| Interface Streamlit, API HTTP et application Flutter | Implémentées; disponibilité de chaque lecteur dépend de son checkpoint |
+| Détecteur de photo entière, calibration probabiliste et historique de consommation | Prévus, non livrés avec des poids ou une implémentation complète |
 
 ### Responsabilités
 
@@ -944,25 +837,33 @@ Ce résumé suit le planning de quatre semaines du Gantt du projet. Le détail e
 
 **Rapport**
 - [ ] Toutes les rubriques demandées ; 30 pages (±2) ; figures lisibles ; références citées
-- [ ] Solution retenue **justifiée par les essais** (ADR-0001)
-- [ ] Situations de lecture décrites et analysées
+- [ ] Décision finale de modèle formalisée dans une ADR; le chemin cité dans l'ancienne version n'existe pas
+- [ ] Analyse quantitative complète par tag de difficulté
 
 **Soutenance**
 - [ ] Plan, résultats réels, limites, démonstration en direct + vidéo de secours
 - [ ] Parole répartie entre les deux membres
 
 **Application**
-- [ ] Affichage côte à côte image ↔ index ; cinq chiffres, zéros visibles
-- [ ] Fonctionne sans extension non terminée ; testée hors ligne
+- [x] Affichage de l'image et de la lecture; confirmation et correction disponibles
+- [ ] Parcours complet vérifié hors ligne avec tous les checkpoints requis
 
 **Code et dépôt**
 - [ ] Instructions d'installation testées sur machine propre
 - [ ] Docstrings, tests exécutés et verts, CI verte
-- [ ] Zéros initiaux préservés de bout en bout
-- [ ] Dataset référencé, vérification documentée (`data_card.md`)
+- [x] Les CSV et le dataset sont référencés; les splits ont un manifeste versionné
+- [ ] Carte de données détaillée ajoutée; `docs/data_card.md` n'existe pas dans ce checkout
 - [ ] Test officiel utilisé une seule fois par configuration finale
-- [ ] Aucun statut ✅ sans preuve ; pas de licence affichée avant décision
-- [ ] Dépôt propre (ni données ni poids) ; tag `v1.0`
+- [x] Les données brutes ne sont pas suivies dans Git; les checkpoints du projet le sont
+- [ ] Aucun statut « implémentée » sans code associé; aucune licence affichée avant décision
+
+### Informations À COMPLÉTER
+
+- Commande et configuration reproduisant exactement le checkpoint CRNN legacy du benchmark.
+- Configuration, commande d'entraînement et provenance/checkpoint exacts du ViT entraîné avec pooling « zones ».
+- Analyse de performance détaillée par tag de difficulté.
+- La référence à `docs/adr/0001-choix-modele.md`, `docs/data_card.md` et `report/slides/` ne correspond à aucun fichier/dossier présent dans ce checkout.
+- La section Installation affirme que le checkpoint CNN n'est pas inclus dans Git; cette affirmation contredit l'index Git actuel. Elle n'a pas été modifiée, conformément à la consigne de préserver cette section.
 
 ### Compétences démontrées par le projet
 
