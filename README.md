@@ -280,7 +280,7 @@ Les tags `blur`, `low_contrast`, `glare` et `dark` sont obtenus par seuils calcu
 
 ### Analyse exploratoire (`notebooks/01_eda.ipynb`)
 
-Dimensions, ratio d'aspect, luminosité, contraste, netteté · distribution des chiffres **par position** (fréquence de `0` en tête) · étiquettes suspectes (revue d'échantillon) · galerie par situation · vérification de l'hypothèse « 5 cases de largeur régulière » (utile à M1).
+Dimensions, ratio d'aspect, luminosité, contraste, netteté · distribution des chiffres **par position** (fréquence de `0` en tête) · étiquettes suspectes (revue d'échantillon) · galerie par situation · vérification de l'hypothèse « 5 cases de largeur régulière » (utile à la baseline classique).
 
 ### Prétraitement et augmentations
 
@@ -375,9 +375,9 @@ Le modèle CNN multi-têtes évalué reçoit un recadrage RGB redimensionné en 
 
 | Modèle | Principe, entrée et sortie | Paramètres et fichier de poids du benchmark | Configuration et entraînement |
 |---|---|---|---|
-| **CRNN 5 chiffres (CTC)** | Image en niveaux de gris `32×128`; CNN puis BiLSTM; sortie séquentielle avec 10 chiffres et le symbole blank, décodage CTC en chaîne. | 8.188555 M paramètres; `32.791361` Mo. | `configs/crnn_ctc.yaml` et `uv run python -m src.training.train --config configs/crnn_ctc.yaml` entraînent le lecteur `crnn_ctc` actuel. Le benchmark utilise le checkpoint grayscale legacy `models/CRNN_CTC_meilleur.pt`; la commande reproduisant exactement ce checkpoint est **À COMPLÉTER**. Les options `channels`, `lstm_layers` et `lstm_dropout` de ce YAML ne sont pas toutes consommées par le lecteur actuel. |
+| **CRNN 5 chiffres (CTC)** | Image en niveaux de gris `32×128`; CNN puis BiLSTM; sortie séquentielle avec 10 chiffres et le symbole blank, décodage CTC en chaîne. | 8.188555 M paramètres; `32.791361` Mo. | `configs/crnn_ctc.yaml` et `uv run python -m src.training.train --config configs/crnn_ctc.yaml` entraînent le lecteur `crnn_ctc` actuel. Le benchmark utilise l'ancien checkpoint à niveaux de gris `models/CRNN_CTC_meilleur.pt`; la commande reproduisant exactement ce checkpoint est **À COMPLÉTER**. Les options `channels`, `lstm_layers` et `lstm_dropout` de ce YAML ne sont pas toutes consommées par le lecteur actuel. |
 | **CNN multi-têtes (ResNet18)** | Image RGB `48×160`; ResNet18 et cinq têtes, chacune classant un chiffre parmi 10 classes; sortie de cinq chiffres. | 11.202162 M paramètres; `44.897987` Mo. | Configuration : `configs/cnn_multihead_strong_aspect_40ep.yaml`; entraînement : `uv run python -m src.training.train --config configs/cnn_multihead_strong_aspect_40ep.yaml`. |
-| **Wheel CNN** | Image redimensionnée en niveaux de gris `60×200`, découpée en cinq cases `60×40`; petit CNN partagé, lecture dans les orientations normale et retournée de 180°; cinq classes de chiffre. | Largeur 16; 0.358026 M paramètres; `1.446088` Mo. | `configs/wheel_cnn.yaml` décrit l'adaptateur d'inférence. Entraînement CLI : `uv run python -m src.training.train_wheel --splits data/splits --out experiments/wheel_cnn.pt` (4 rounds, 6 époques par round, batch 128, seed 42 par défaut). Le JSON consigne 93,0952380952381 % d'exactitude de validation au meilleur round. |
+| **Wheel CNN** | Image redimensionnée en niveaux de gris `60×200`, découpée en cinq cases `60×40`; petit CNN partagé, lecture dans les orientations normale et retournée de 180°; cinq classes de chiffre. | Largeur 16; 0.358026 M paramètres; `1.446088` Mo. | `configs/wheel_cnn.yaml` décrit l'adaptateur d'inférence. Entraînement CLI : `uv run python -m src.training.train_wheel --splits data/splits --out experiments/wheel_cnn.pt` (4 tours, 6 époques par tour, batch 128, seed 42 par défaut). Le JSON consigne 93,0952380952381 % d'exactitude de validation au meilleur tour. |
 | **ViT multi-têtes (pooling zones)** | RGB `64×224`; backbone `vit_small_patch16_224`; grille de patchs agrégée en cinq zones horizontales, une tête à 10 classes par position. | 21.684914 M paramètres; `86.807781` Mo. | **À COMPLÉTER** pour la configuration et la commande reproduisant ce checkpoint avec pooling « zones ». `configs/vit_multihead.yaml` et `ViTMultiHeadReader` entraînent/utilisent le mean pooling, pas le pooling du checkpoint évalué. |
 
 Les quatre lignes ont été évaluées sur le même test à cinq chiffres. Les lecteurs HOG-SVM, TrOCR et d'autres variantes ViT sont aussi présents dans `src/`, mais leurs résultats ne figurent pas dans ce benchmark commun. Le checkpoint ViT mesuré avec pooling « zones » ne doit pas être confondu avec le `ViTMultiHeadReader` du code d'inférence, qui fait un mean pooling des jetons de patch.
@@ -507,7 +507,7 @@ Le rapport daté du 22 décembre 2026 compare quatre modèles sur le test offici
 
 Sources : [`synthese.csv`](report/benchmark/synthese.csv), les quatre CSV de prédictions et le [rapport complet](report/benchmark/rapport_benchmark.md). Le benchmark mesure une graine et un checkpoint par modèle; les résultats ne donnent pas de variance inter-graine.
 
-Pour le Wheel CNN, [`experiments/wheel_cnn.json`](experiments/wheel_cnn.json) consigne l'entraînement en quatre rounds; le meilleur exact match de validation est 93,0952380952381 %. Ce résultat de validation est distinct du score de test reporté ci-dessus.
+Pour le Wheel CNN, [`experiments/wheel_cnn.json`](experiments/wheel_cnn.json) consigne l'entraînement en quatre tours; le meilleur exact match de validation est 93,0952380952381 %. Ce résultat de validation est distinct du score de test reporté ci-dessus.
 
 ### Robustesse
 
